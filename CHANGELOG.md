@@ -2,7 +2,7 @@
 
 `tools/release.py` takes the part of a version from here for its page on GitHub, and the app shows it.
 
-## Next
+## 0.3.0
 
 - Bambu Studio can be used for exact numbers, like the other slicers: with the printer, print settings, filament and plate that are chosen in it. Choose it under Files > Settings. Tested with version 2.5 on Linux, not yet on Windows.
 - Printer Buddy runs on Linux: as a package for Debian, Ubuntu and Fedora, and as an AppImage for others.

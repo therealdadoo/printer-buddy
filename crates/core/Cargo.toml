@@ -1,6 +1,6 @@
 [package]
 name = "buddy-core"
-version = "0.2.40"
+version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Printer Buddy: filament ledger, printer jobs and print files"

@@ -1,6 +1,6 @@
 [package]
 name = "printer-buddy"
-version = "0.2.40"
+version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Follows 3D printers and keeps count of the filament on every spool"
