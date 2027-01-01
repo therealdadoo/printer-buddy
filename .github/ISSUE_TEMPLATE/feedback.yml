@@ -1,0 +1,57 @@
+name: How a printer or slicer works
+description: You tried Printer Buddy with your printer or slicer. Good news is as useful as bad news.
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read what you write here. Please do not post access codes, addresses, serial numbers or pictures that show them.
+  - type: input
+    id: version
+    attributes:
+      label: Version of Printer Buddy
+      description: The app fills this in if you come from its window.
+      placeholder: "0.2.37"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11
+  - type: input
+    id: printer
+    attributes:
+      label: Printer, with its model and firmware
+      placeholder: Voron 2.4 with Klipper, or Prusa MK4S 6.4.0
+    validations:
+      required: true
+  - type: input
+    id: slicer
+    attributes:
+      label: Slicer and its version
+      placeholder: Orca Slicer 2.5.3
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked?
+      description: Leave open what you did not try or what failed, and tell more below.
+      options:
+        - label: The app found the printer or connected to it
+        - label: Temperatures and progress were right
+        - label: A whole print was followed to its end
+        - label: The camera picture was shown
+        - label: The app sliced a file with my slicer
+        - label: A print was sent and started from the app
+  - type: input
+    id: scale
+    attributes:
+      label: Grams by the scale, and grams by the app
+      description: Weigh the spool before and after one print. This is the most useful number of all.
+      placeholder: "scale 83 g, app 82.1 g"
+  - type: textarea
+    id: more
+    attributes:
+      label: What did not work, or what would you like to be different?

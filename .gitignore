@@ -1,0 +1,13 @@
+/target
+/dist
+node_modules
+/app/dist
+/app/src-tauri/gen
+*.local.json
+*.jsonl
+*.report.txt
+.env*
+printer-buddy-report-*.txt
+/release
+*.key
+*.key.pub

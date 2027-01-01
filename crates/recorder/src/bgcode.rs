@@ -1,0 +1,340 @@
+//! Reads binary G-code, the format of Prusa's newer printers, and gives it out as the text that it stands for.
+//!
+//! The file is a row of blocks: what the slicer knew, small pictures, and then the commands, packed twice.
+//! Written after the public description of the format; it holds no code of others.
+use base64::prelude::{Engine as _, BASE64_STANDARD as BASE64};
+use flate2::read::ZlibDecoder;
+use std::io::{self, BufRead, BufReader, Read};
+
+/// The first four bytes of every such file.
+pub const MARK: &[u8; 4] = b"GCDE";
+/// Slicers write blocks of 64 KB, and pictures of less than 1 MB. A damaged file must not fill the memory.
+const MOST: u32 = 32 << 20;
+
+fn bad(why: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, format!("this binary G-code cannot be read: {why}"))
+}
+
+/// Any sliced file as text, whether it is binary or not.
+pub fn open<'a>(r: impl BufRead + Send + 'a) -> io::Result<Box<dyn BufRead + Send + 'a>> {
+    let (first, rest) = peek(r)?;
+    let whole = io::Cursor::new(first.clone()).chain(rest);
+    Ok(if first == MARK { Box::new(BufReader::with_capacity(1 << 16, Text::new(whole)?)) } else { Box::new(whole) })
+}
+
+/// The first four bytes, and what follows them.
+pub fn peek<R: Read>(mut r: R) -> io::Result<(Vec<u8>, R)> {
+    let mut first = Vec::with_capacity(4);
+    r.by_ref().take(4).read_to_end(&mut first)?;
+    Ok((first, r))
+}
+
+/// Gives out the text, block by block.
+pub struct Text<R> {
+    r: R,
+    /// Each block ends with a check sum.
+    sums: bool,
+    out: Vec<u8>,
+    at: usize,
+}
+
+impl<R: Read> Text<R> {
+    pub fn new(mut r: R) -> io::Result<Text<R>> {
+        let head: [u8; 10] = bytes(&mut r)?;
+        if &head[..4] != MARK {
+            return Err(bad("it does not begin as it should"));
+        }
+        Ok(Text { r, sums: u16::from_le_bytes([head[8], head[9]]) == 1, out: Vec::new(), at: 0 })
+    }
+
+    /// Reads the next block into `out`. False at the end of the file.
+    fn next(&mut self) -> io::Result<bool> {
+        let mut kind = [0; 2];
+        // The end of the file is only good between two blocks.
+        if self.r.read(&mut kind[..1])? == 0 {
+            return Ok(false);
+        }
+        self.r.read_exact(&mut kind[1..])?;
+        let kind = u16::from_le_bytes(kind);
+        let packing = u16::from_le_bytes(bytes(&mut self.r)?);
+        let size = u32::from_le_bytes(bytes(&mut self.r)?);
+        let packed = if packing == 0 { size } else { u32::from_le_bytes(bytes(&mut self.r)?) };
+        if size > MOST || packed > MOST {
+            return Err(bad("a part of it is too large"));
+        }
+        // Pictures say three things about themselves, the others one.
+        let mut about = [0u16; 3];
+        for a in &mut about[..if kind == 5 { 3 } else { 1 }] {
+            *a = u16::from_le_bytes(bytes(&mut self.r)?);
+        }
+        let mut data = Vec::with_capacity(packed as usize);
+        if self.r.by_ref().take(packed.into()).read_to_end(&mut data)? < packed as usize {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        if self.sums {
+            let _: [u8; 4] = bytes(&mut self.r)?;
+        }
+        let data = match packing {
+            0 => data,
+            1 => {
+                let mut d = Vec::with_capacity(size as usize);
+                ZlibDecoder::new(&data[..]).take(size.into()).read_to_end(&mut d)?;
+                d
+            }
+            2 => heatshrink(&data, 11, 4, size as usize),
+            3 => heatshrink(&data, 12, 4, size as usize),
+            _ => return Err(bad("it is packed in a way that this app does not know")),
+        };
+        self.out.clear();
+        self.at = 0;
+        match (kind, about[0]) {
+            (1, 0) => self.out = data,
+            (1, 1 | 2) => unpack(&data, &mut self.out),
+            (1, _) => return Err(bad("its commands are written in a way that this app does not know")),
+            (5, _) => picture(&about, &data, &mut self.out),
+            _ => facts(&data, &mut self.out),
+        }
+        Ok(true)
+    }
+}
+
+impl<R: Read> Read for Text<R> {
+    fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+        while self.at == self.out.len() {
+            if !self.next()? {
+                return Ok(0);
+            }
+        }
+        let n = to.len().min(self.out.len() - self.at);
+        to[..n].copy_from_slice(&self.out[self.at..self.at + n]);
+        self.at += n;
+        Ok(n)
+    }
+}
+
+fn bytes<const N: usize>(r: &mut impl Read) -> io::Result<[u8; N]> {
+    let mut b = [0; N];
+    r.read_exact(&mut b)?;
+    Ok(b)
+}
+
+/// "key=value" lines become the comments that slicers write into text files.
+fn facts(data: &[u8], out: &mut Vec<u8>) {
+    for line in String::from_utf8_lossy(data).lines() {
+        let Some((k, v)) = line.split_once('=') else { continue };
+        let line = if k == "Producer" { format!("; generated by {v}\n") } else { format!("; {} = {}\n", k.trim(), v.trim()) };
+        out.extend(line.bytes());
+    }
+}
+
+fn picture(about: &[u16; 3], data: &[u8], out: &mut Vec<u8>) {
+    let kind = match about[0] { 0 => "", 1 => "_JPG", _ => "_QOI" };
+    let text = BASE64.encode(data);
+    out.extend(format!("; thumbnail{kind} begin {}x{} {}\n", about[1], about[2], text.len()).bytes());
+    for part in text.as_bytes().chunks(78) {
+        out.extend(b"; ");
+        out.extend(part);
+        out.push(b'\n');
+    }
+    out.extend(format!("; thumbnail{kind} end\n").bytes());
+}
+
+/// Undoes "heatshrink": single bytes, and references to what came at most `window` bits' worth before.
+fn heatshrink(data: &[u8], window: u32, length: u32, size: usize) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::with_capacity(size);
+    let mut bit = 0;
+    let mut take = |n: u32| {
+        (0..n).try_fold(0usize, |v, _| {
+            let b = data.get(bit / 8)? >> (7 - bit % 8) & 1;
+            bit += 1;
+            Some(v << 1 | b as usize)
+        })
+    };
+    while out.len() < size {
+        match take(1) {
+            Some(1) => match take(8) { Some(b) => out.push(b as u8), None => break },
+            Some(_) => {
+                let (Some(back), Some(n)) = (take(window), take(length)) else { break };
+                for _ in 0..=n {
+                    // Before the beginning, there are zeros.
+                    out.push(out.len().checked_sub(back + 1).map_or(0, |i| out[i]));
+                }
+            }
+            None => break,
+        }
+    }
+    out.truncate(size);
+    out
+}
+
+/// Undoes "MeatPack": the 15 characters that G-code needs most take half a byte.
+fn unpack(data: &[u8], out: &mut Vec<u8>) {
+    const COMMON: &[u8; 15] = b"0123456789. \nGX";
+    out.reserve(data.len() * 2);
+    // Packing is on; spaces are left out; an 0xFF was seen, and two of them; one is due after the next byte.
+    let (mut on, mut tight, mut marks, mut due, mut wait) = (false, false, 0, 0, None::<u8>);
+    let mut put = Spaces { out, tight: false, start: true, code: false, comment: false };
+    for &b in data {
+        if marks == 2 {
+            marks = 0;
+            match b {
+                251 => on = true,
+                250 => on = false,
+                247 => tight = true,
+                246 => tight = false,
+                249 => (on, tight) = (false, false),
+                _ => {}
+            }
+            put.tight = tight;
+            continue;
+        }
+        if b == 0xFF && marks == 0 {
+            marks = 1;
+            continue;
+        }
+        if b == 0xFF {
+            marks = 2;
+            continue;
+        }
+        // A single 0xFF was one character of its own, or a pair of them.
+        for b in (marks == 1).then_some(0xFF).into_iter().chain([b]) {
+            marks = 0;
+            if !on {
+                put.one(b);
+            } else if due > 0 {
+                put.one(b);
+                due -= 1;
+                if let Some(c) = wait.take_if(|_| due == 0) {
+                    put.one(c);
+                }
+            } else {
+                let half = |n: u8| (n < 15).then(|| if n == 11 && tight { b'E' } else { COMMON[n as usize] });
+                match (half(b & 15), half(b >> 4)) {
+                    // A line that ends in the first half leaves the second one empty.
+                    (Some(b'\n'), _) => put.one(b'\n'),
+                    (Some(a), Some(c)) => { put.one(a); put.one(c) }
+                    (Some(a), None) => { put.one(a); due = 1 }
+                    (None, Some(c)) => (due, wait) = (1, Some(c)),
+                    (None, None) => due = 2,
+                }
+            }
+        }
+    }
+}
+
+/// Puts back the spaces between the words of a command, where they were left out.
+struct Spaces<'a> {
+    out: &'a mut Vec<u8>,
+    tight: bool,
+    start: bool,
+    /// This line is a movement, the only kind that is written without them.
+    code: bool,
+    comment: bool,
+}
+
+impl Spaces<'_> {
+    fn one(&mut self, b: u8) {
+        if b == b'\n' {
+            (self.start, self.code, self.comment) = (true, false, false);
+        } else {
+            self.comment |= b == b';';
+            if self.start {
+                self.code = b == b'G';
+            } else if self.tight && self.code && !self.comment && b.is_ascii_uppercase() && self.out.last().is_some_and(|l| *l != b' ') {
+                self.out.push(b' ');
+            }
+            self.start = false;
+        }
+        self.out.push(b);
+    }
+}
+
+/// Such a file, for the tests of this app: blocks of a kind, a way of packing, and content.
+#[doc(hidden)]
+pub fn sample(facts: &str, commands: &str) -> Vec<u8> {
+    use std::io::Write;
+    let mut f = [&MARK[..], &1u32.to_le_bytes(), &0u16.to_le_bytes()].concat();
+    let block = |f: &mut Vec<u8>, kind: u16, about: &[u16], data: &[u8]| {
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        z.write_all(data).unwrap();
+        let packed = z.finish().unwrap();
+        f.extend([kind, 1].iter().flat_map(|n| n.to_le_bytes()));
+        f.extend([data.len() as u32, packed.len() as u32].iter().flat_map(|n| n.to_le_bytes()));
+        f.extend(about.iter().flat_map(|n| n.to_le_bytes()));
+        f.extend(packed);
+    };
+    block(&mut f, 0, &[0], b"Producer=PrusaSlicer 2.9.0\n");
+    block(&mut f, 4, &[0], facts.as_bytes());
+    for part in commands.as_bytes().chunks(5000) {
+        block(&mut f, 1, &[0], part);
+    }
+    f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(f: &[u8]) -> io::Result<String> {
+        let mut s = String::new();
+        open(f)?.read_to_string(&mut s)?;
+        Ok(s)
+    }
+
+    #[test]
+    fn a_binary_file_reads_like_a_text_file() {
+        let g = "M83\nG1 X1.5 E2\n".repeat(900);
+        let f = sample("filament used [mm]=1800\nfilament_type=PETG\n", &g);
+        assert_eq!(text(&f).unwrap(), format!("; generated by PrusaSlicer 2.9.0\n; filament used [mm] = 1800\n; filament_type = PETG\n{g}"));
+        assert_eq!(text(b"G1").unwrap(), "G1", "text stays as it is");
+        assert_eq!(text(b"G28\nG1 X1").unwrap(), "G28\nG1 X1");
+        assert!(text(&f[..f.len() - 3]).is_err(), "half a file is not taken for a whole one");
+        let mut huge = f.clone();
+        huge[14..18].fill(0xFF);
+        assert!(text(&huge).is_err());
+        let i = crate::gcode::analyse(&f[..]).unwrap();
+        assert_eq!((i.total_mm, i.material.as_deref(), i.slicer.as_deref()), (1800.0, Some("PETG"), Some("PrusaSlicer 2.9.0")));
+    }
+
+    #[test]
+    fn packed_characters_are_unpacked() {
+        let un = |d: &[u8]| { let mut o = Vec::new(); unpack(d, &mut o); String::from_utf8_lossy(&o).into_owned() };
+        // "G1X1.5Y2E3\n" with the spaces left out: G1 X1 .5 (Y)2 E3 \n.
+        let line = [0xFF, 0xFF, 251, 0xFF, 0xFF, 247, 0x1D, 0x1E, 0x5A, 0x2F, b'Y', 0x3B, 0xCC];
+        assert_eq!(un(&line), "G1 X1.5 Y2 E3\n");
+        // Two whole bytes follow one after the other, and a whole one may come first or last.
+        assert_eq!(un(&[0xFF, 0xFF, 251, 0xFF, 0xFF, 246, 0xFF, b'M', b'Z', 0x1F, b'S', 0xF0, b'P', 0xBB]), "MZS10P  ");
+        assert_eq!(un(b"M104 S200\n"), "M104 S200\n", "as long as packing is off");
+    }
+
+    #[test]
+    fn repeated_parts_are_restored() {
+        // The bits 1 'a', 1 'b', then 0: two back, six long.
+        let mut bits = String::new();
+        for c in [b'a', b'b'] { bits += &format!("1{c:08b}") }
+        bits += &format!("0{:011b}{:04b}", 1, 5);
+        bits += &"0".repeat(8 - bits.len() % 8);
+        let data: Vec<u8> = bits.as_bytes().chunks(8).map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 2).unwrap()).collect();
+        assert_eq!(heatshrink(&data, 11, 4, 8), b"abababab");
+        assert_eq!(heatshrink(&data[..2], 11, 4, 8), b"a");
+    }
+
+    /// Files of others, compared with their text twins: BUDDY_BGCODE holds pairs of paths, "a.bgcode=a.gcode;...".
+    #[test]
+    fn real_files() {
+        let Ok(pairs) = std::env::var("BUDDY_BGCODE") else { return };
+        for (a, b) in pairs.split(';').filter_map(|p| p.split_once('=')) {
+            let code = |f: &str| {
+                let words = |l: &str| l.split(';').next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+                text(&std::fs::read(f).unwrap()).unwrap().lines().map(words).filter(|l| !l.is_empty()).collect::<Vec<_>>()
+            };
+            let (x, y) = (code(a), code(b));
+            for (n, (x, y)) in x.iter().zip(&y).enumerate() {
+                assert_eq!(x, y, "{a}: command {n}");
+            }
+            assert_eq!(x.len(), y.len());
+            let i = |f: &str| crate::gcode::analyse(&std::fs::read(f).unwrap()[..]).unwrap();
+            println!("{:?}\n{:?}", crate::gcode::GcodeInfo { layer_start_mm: vec![], ..i(a) }, crate::gcode::GcodeInfo { layer_start_mm: vec![], ..i(b) });
+        }
+    }
+}

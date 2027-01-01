@@ -1,0 +1,203 @@
+# What the slicers let a user set for a print, in the app's own words.
+# ELEGOO Slicer and Orca Slicer | PrusaSlicer | name | what it takes
+# What it takes: "switch", a unit, or a list. "number" has no unit, "count", "layers", "°C" and "fan" are whole, "+" allows less than zero, a "%" at the end a number or a percentage.
+# A list names its choices, divided by ";". The ones that ELEGOO Slicer and Orca Slicer have stand before " / ", those of PrusaSlicer after it.
+
+: fills = rectilinear=Rectilinear; alignedrectilinear=Aligned rectilinear; grid=Grid; triangles=Triangles; tri-hexagon=Tri-hexagon; cubic=Cubic; adaptivecubic=Adaptive cubic; quartercubic=Quarter cubic; supportcubic=Support cubic; lightning=Lightning; line=Line; concentric=Concentric; honeycomb=Honeycomb; 3dhoneycomb=3D honeycomb; crosshatch=Cross hatch; gyroid=Gyroid; tpmsd=TPMS-D; zigzag=Zigzag; hilbertcurve=Hilbert curve; archimedeanchords=Archimedean chords; octagramspiral=Octagram spiral / rectilinear=Rectilinear; alignedrectilinear=Aligned rectilinear; grid=Grid; triangles=Triangles; stars=Stars; cubic=Cubic; adaptivecubic=Adaptive cubic; supportcubic=Support cubic; lightning=Lightning; line=Line; concentric=Concentric; honeycomb=Honeycomb; 3dhoneycomb=3D honeycomb; gyroid=Gyroid; zigzag=Zigzag; hilbertcurve=Hilbert curve; archimedeanchords=Archimedean chords; octagramspiral=Octagram spiral
+: surface = monotonic=Monotonic; monotonicline=Monotonic lines; rectilinear=Rectilinear; alignedrectilinear=Aligned rectilinear; concentric=Concentric; hilbertcurve=Hilbert curve; archimedeanchords=Archimedean chords; octagramspiral=Octagram spiral / monotonic=Monotonic; monotoniclines=Monotonic lines; rectilinear=Rectilinear; alignedrectilinear=Aligned rectilinear; concentric=Concentric; hilbertcurve=Hilbert curve; archimedeanchords=Archimedean chords; octagramspiral=Octagram spiral
+
+== Quality
+initial_layer_print_height | first_layer_height | First layer height | mm%
+line_width | extrusion_width | Line width | mm%
+initial_layer_line_width | first_layer_extrusion_width | Line width of the first layer | mm%
+outer_wall_line_width | external_perimeter_extrusion_width | Line width of the outer wall | mm%
+inner_wall_line_width | perimeter_extrusion_width | Line width of inner walls | mm%
+top_surface_line_width | top_infill_extrusion_width | Line width of top surfaces | mm%
+sparse_infill_line_width | infill_extrusion_width | Line width of the infill | mm%
+internal_solid_infill_line_width | solid_infill_extrusion_width | Line width of solid infill | mm%
+support_line_width | support_material_extrusion_width | Line width of supports | mm%
+seam_position | seam_position | Seam position | nearest=Nearest; aligned=Aligned; aligned_back=Aligned at the back; back=Back; random=Random / nearest=Nearest; aligned=Aligned; rear=Back; random=Random
+staggered_inner_seams | staggered_inner_seams | Stagger the seams of inner walls | switch
+seam_gap | seam_gap_distance | Seam gap | mm%
+seam_slope_type | scarf_seam_placement | Scarf seam | none=Off; external=Outer wall; all=All walls / nowhere=Off; contours=Outer wall; everywhere=All walls
+seam_slope_conditional | scarf_seam_only_on_smooth | Scarf seam only on smooth walls | switch
+seam_slope_inner_walls | scarf_seam_on_inner_perimeters | Scarf seam on inner walls | switch
+seam_slope_min_length | scarf_seam_length | Scarf seam length | mm
+seam_slope_start_height | scarf_seam_start_height | Scarf seam start height | mm%
+seam_slope_entire_loop | scarf_seam_entire_loop | Scarf seam around the whole wall | switch
+wipe_on_loops | - | Wipe inward at the end of a wall | switch
+wipe_speed | - | Wipe speed | mm/s%
+xy_hole_compensation | - | Hole size compensation | mm+
+xy_contour_compensation | xy_size_compensation | Outline size compensation | mm+
+elefant_foot_compensation | elefant_foot_compensation | Elephant foot compensation | mm
+precise_outer_wall | - | Precise outer wall | switch
+resolution | gcode_resolution | Resolution of curves | mm
+enable_arc_fitting | arc_fitting | Arc commands for curves | disabled=Off; enabled=On; sparse_infill=Infill only / disabled=Off; emit_center=On
+ironing_type | - | Ironing | no ironing=Off; top=All top surfaces; topmost=Only the topmost surface; solid=All solid surfaces
+- | ironing | Ironing | switch
+- | ironing_type | Ironed surfaces | top=All top surfaces; topmost=Only the topmost surface; solid=All solid surfaces
+ironing_flow | ironing_flowrate | Ironing flow | %
+ironing_spacing | ironing_spacing | Ironing line spacing | mm
+ironing_speed | ironing_speed | Ironing speed | mm/s
+print_flow_ratio | - | Flow of the whole print | number
+top_solid_infill_flow_ratio | - | Flow of top surfaces | number
+bottom_solid_infill_flow_ratio | - | Flow of bottom surfaces | number
+bridge_flow | bridge_flow_ratio | Flow of bridges | number
+internal_bridge_flow | - | Flow of inner bridges | number
+bridge_density | - | Bridge density | %
+thick_bridges | thick_bridges | Thick bridges | switch
+only_one_wall_top | - | One wall on top surfaces | switch
+- | top_one_perimeter_type | One wall on top surfaces | none=Off; top=All top surfaces; topmost=Only the topmost surface
+only_one_wall_first_layer | only_one_perimeter_first_layer | One wall on the first layer | switch
+make_overhang_printable | - | Reshape overhangs to print without supports | switch
+make_overhang_printable_angle | - | Steepest reshaped overhang | °
+hole_to_polyhole | - | Print round holes as polygons | switch
+
+== Strength
+top_shell_layers | top_solid_layers | Top layers | layers
+top_shell_thickness | top_solid_min_thickness | Least top thickness | mm
+bottom_shell_layers | bottom_solid_layers | Bottom layers | layers
+bottom_shell_thickness | bottom_solid_min_thickness | Least bottom thickness | mm
+top_surface_pattern | top_fill_pattern | Top pattern | @surface
+bottom_surface_pattern | bottom_fill_pattern | Bottom pattern | @surface
+internal_solid_infill_pattern | - | Solid infill pattern | @surface
+sparse_infill_pattern | fill_pattern | Infill pattern | @fills
+infill_direction | fill_angle | Infill direction | °
+infill_wall_overlap | infill_overlap | Overlap of infill and walls | mm%
+infill_anchor | infill_anchor | Infill anchor length | mm%
+infill_anchor_max | infill_anchor_max | Longest infill anchor | mm%
+infill_combination | automatic_infill_combination | Combine infill of several layers | switch
+- | infill_every_layers | Infill every so many layers | layers
+minimum_sparse_infill_area | solid_infill_below_area | Solid infill for areas smaller than | mm²
+wall_generator | perimeter_generator | Wall generator | classic=Classic; arachne=Arachne
+wall_sequence | - | Order of the walls | inner wall/outer wall=Inner first; outer wall/inner wall=Outer first; inner-outer-inner wall=Inner, outer, inner
+- | external_perimeters_first | Outer wall first | switch
+is_infill_first | infill_first | Infill before the walls | switch
+detect_thin_wall | thin_walls | Detect thin walls | switch
+detect_overhang_wall | overhangs | Detect overhanging walls | switch
+extra_perimeters_on_overhangs | extra_perimeters_on_overhangs | Extra walls on overhangs | switch
+alternate_extra_wall | - | Extra wall on every second layer | switch
+ensure_vertical_shell_thickness | ensure_vertical_shell_thickness | Keep vertical shells thick | none=Off; ensure_critical_only=Only where needed most; ensure_moderate=Moderate; ensure_all=Everywhere / disabled=Off; partial=Only where needed most; enabled=Everywhere
+detect_narrow_internal_solid_infill | - | Detect narrow solid infill | switch
+gap_fill_target | - | Fill gaps | everywhere=Everywhere; topbottom=Top and bottom only; nowhere=Nowhere
+- | gap_fill_enabled | Fill gaps | switch
+filter_out_gap_fill | - | Skip gaps shorter than | mm
+min_bead_width | min_bead_width | Narrowest line of thin walls | %
+min_feature_size | min_feature_size | Thinnest printed detail | %
+
+== Supports
+support_type | - | Support type | normal(auto)=Normal; tree(auto)=Tree; normal(manual)=Normal, only where painted; tree(manual)=Tree, only where painted
+support_style | support_material_style | Support style | default=Default; grid=Grid; snug=Snug; organic=Organic; tree_slim=Slim tree; tree_strong=Strong tree; tree_hybrid=Hybrid tree / grid=Grid; snug=Snug; organic=Organic
+support_threshold_angle | support_material_threshold | Overhang angle for supports | °
+support_on_build_plate_only | support_material_buildplate_only | Supports only from the plate | switch
+support_top_z_distance | support_material_contact_distance | Gap between support and part | mm
+support_bottom_z_distance | support_material_bottom_contact_distance | Gap below supports that stand on the part | mm
+support_object_xy_distance | support_material_xy_spacing | Sideways gap between support and part | mm%
+support_base_pattern | support_material_pattern | Support pattern | default=Default; rectilinear=Rectilinear; rectilinear-grid=Rectilinear grid; honeycomb=Honeycomb; lightning=Lightning; hollow=Hollow / rectilinear=Rectilinear; rectilinear-grid=Rectilinear grid; honeycomb=Honeycomb
+support_base_pattern_spacing | support_material_spacing | Support line spacing | mm
+support_interface_top_layers | support_material_interface_layers | Dense support layers on top | layers
+support_interface_bottom_layers | support_material_bottom_interface_layers | Dense support layers below | layers+
+support_interface_pattern | support_material_interface_pattern | Pattern of dense support layers | auto=Auto; rectilinear=Rectilinear; concentric=Concentric; rectilinear_interlaced=Rectilinear, interlaced; grid=Grid / auto=Auto; rectilinear=Rectilinear; concentric=Concentric
+support_interface_spacing | support_material_interface_spacing | Line spacing of dense support layers | mm
+support_expansion | - | Widen supports by | mm+
+support_critical_regions_only | - | Supports only for critical spots | switch
+support_remove_small_overhang | - | No supports for small overhangs | switch
+bridge_no_support | dont_support_bridges | No supports below bridges | switch
+independent_support_layer_height | - | Own layer height for supports | switch
+enforce_support_layers | support_material_enforce_layers | Supports on the first layers in any case | layers
+tree_support_branch_angle | - | Angle of tree branches | °
+tree_support_branch_diameter | - | Diameter of tree branches | mm
+tree_support_branch_distance | - | Distance of tree branches | mm
+tree_support_branch_angle_organic | support_tree_angle | Angle of organic branches | °
+tree_support_branch_diameter_organic | support_tree_branch_diameter | Diameter of organic branches | mm
+tree_support_branch_distance_organic | support_tree_branch_distance | Distance of organic branches | mm
+tree_support_tip_diameter | support_tree_tip_diameter | Diameter of branch tips | mm
+tree_support_wall_count | - | Walls of tree supports | count
+raft_layers | raft_layers | Raft layers | layers
+raft_contact_distance | raft_contact_distance | Gap between raft and part | mm
+raft_expansion | raft_expansion | Widen the raft by | mm
+raft_first_layer_density | raft_first_layer_density | Density of the first raft layer | %
+raft_first_layer_expansion | raft_first_layer_expansion | Widen the first raft layer by | mm
+
+== Speed
+initial_layer_speed | first_layer_speed | First layer | mm/s%
+initial_layer_infill_speed | first_layer_infill_speed | First layer infill | mm/s%
+outer_wall_speed | external_perimeter_speed | Outer wall | mm/s%
+inner_wall_speed | perimeter_speed | Inner walls | mm/s
+small_perimeter_speed | small_perimeter_speed | Small walls | mm/s%
+sparse_infill_speed | infill_speed | Infill | mm/s
+internal_solid_infill_speed | solid_infill_speed | Solid infill | mm/s%
+top_surface_speed | top_solid_infill_speed | Top surfaces | mm/s%
+gap_infill_speed | gap_fill_speed | Gap filling | mm/s
+bridge_speed | bridge_speed | Bridges | mm/s
+internal_bridge_speed | - | Inner bridges | mm/s%
+support_speed | support_material_speed | Supports | mm/s
+support_interface_speed | support_material_interface_speed | Dense support layers | mm/s%
+travel_speed | travel_speed | Moves without printing | mm/s
+initial_layer_travel_speed | - | Moves on the first layer | mm/s%
+slow_down_layers | - | Slower layers at the start | layers
+enable_overhang_speed | enable_dynamic_overhang_speeds | Slow down on overhangs | switch
+overhang_1_4_speed | overhang_speed_3 | Slight overhangs | mm/s%
+overhang_2_4_speed | overhang_speed_2 | Medium overhangs | mm/s%
+overhang_3_4_speed | overhang_speed_1 | Steep overhangs | mm/s%
+overhang_4_4_speed | overhang_speed_0 | Steepest overhangs | mm/s%
+- | max_print_speed | Highest automatic speed | mm/s
+default_acceleration | default_acceleration | Acceleration | mm/s²
+outer_wall_acceleration | external_perimeter_acceleration | Acceleration of the outer wall | mm/s²
+inner_wall_acceleration | perimeter_acceleration | Acceleration of inner walls | mm/s²
+top_surface_acceleration | top_solid_infill_acceleration | Acceleration of top surfaces | mm/s²
+sparse_infill_acceleration | infill_acceleration | Acceleration of the infill | mm/s²%
+internal_solid_infill_acceleration | solid_infill_acceleration | Acceleration of solid infill | mm/s²%
+bridge_acceleration | bridge_acceleration | Acceleration of bridges | mm/s²%
+initial_layer_acceleration | first_layer_acceleration | Acceleration of the first layer | mm/s²
+travel_acceleration | travel_acceleration | Acceleration without printing | mm/s²
+
+== Plate adhesion
+brim_width | brim_width | Brim width | mm
+brim_object_gap | brim_separation | Gap between brim and part | mm
+skirt_loops | skirts | Skirt lines | count
+skirt_distance | skirt_distance | Distance of the skirt | mm
+skirt_height | skirt_height | Skirt height | layers
+draft_shield | draft_shield | Draft shield | disabled=Off; enabled=On / disabled=Off; limited=Limited; enabled=On
+
+== Special
+spiral_mode | spiral_vase | Vase mode | switch
+fuzzy_skin | fuzzy_skin | Fuzzy skin | none=Off; disabled_fuzzy=Off; external=Outer wall; all=All walls / none=Off; external=Outer wall; all=All walls
+fuzzy_skin_thickness | fuzzy_skin_thickness | Depth of fuzzy skin | mm
+fuzzy_skin_point_distance | fuzzy_skin_point_dist | Point distance of fuzzy skin | mm
+print_sequence | - | Several parts | by layer=Layer by layer; by object=One after another
+- | complete_objects | Print parts one after another | switch
+reduce_crossing_wall | avoid_crossing_perimeters | Avoid moves across walls | switch
+max_travel_detour_distance | avoid_crossing_perimeters_max_detour | Longest detour | mm%
+reduce_infill_retraction | only_retract_when_crossing_perimeters | No retraction inside the infill | switch
+interface_shells | interface_shells | Walls between parts that touch | switch
+slicing_mode | slicing_mode | Closed or open shapes | regular=Regular; even_odd=Even-odd; close_holes=Close holes
+slice_closing_radius | slice_closing_radius | Close gaps in the model up to | mm
+
+== Filament
+nozzle_temperature_initial_layer | first_layer_temperature | Nozzle on the first layer | °C
+@bed | first_layer_bed_temperature | Bed on the first layer | °C
+filament_flow_ratio | extrusion_multiplier | Filament flow | number
+filament_max_volumetric_speed | filament_max_volumetric_speed | Highest flow rate | mm³/s
+enable_pressure_advance | - | Set the pressure advance here | switch
+pressure_advance | - | Pressure advance | number
+filament_retraction_length | filament_retract_length | Retraction length | mm
+filament_retraction_speed | filament_retract_speed | Retraction speed | mm/s
+filament_z_hop | filament_retract_lift | Lift while moving | mm
+filament_shrink | - | Shrinkage | %
+- | filament_shrinkage_compensation_xy | Shrinkage | %+
+
+== Cooling
+- | cooling | Automatic cooling | switch
+- | fan_always_on | Keep the fan on | switch
+fan_min_speed | min_fan_speed | Least fan speed | fan
+fan_max_speed | max_fan_speed | Highest fan speed | fan
+fan_cooling_layer_time | fan_below_layer_time | More fan for layers shorter than | s
+close_fan_the_first_x_layers | disable_fan_first_layers | No fan on the first layers | layers
+full_fan_speed_layer | full_fan_speed_layer | Full fan speed from layer | count
+slow_down_for_layer_cooling | - | Slow down short layers | switch
+slow_down_layer_time | slowdown_below_layer_time | Shortest layer time | s
+slow_down_min_speed | min_print_speed | Lowest speed for cooling | mm/s
+enable_overhang_bridge_fan | - | More fan on overhangs and bridges | switch
+overhang_fan_speed | bridge_fan_speed | Fan on bridges | fan
+additional_cooling_fan_speed | - | Extra fan speed | fan

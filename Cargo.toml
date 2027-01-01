@@ -1,0 +1,14 @@
+[workspace]
+members = ["crates/recorder", "crates/core", "app/src-tauri"]
+default-members = ["crates/recorder", "crates/core"]
+resolver = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
+
+# Reading an 80 MB sliced file is too slow without this.
+[profile.dev]
+opt-level = 1

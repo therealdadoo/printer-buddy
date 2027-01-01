@@ -1,0 +1,46 @@
+# Builds and signs a version when a tag such as v0.3.0 is pushed, and leaves it as a draft on the page of releases.
+# Nobody gets it before somebody publishes that draft by hand. docs/RELEASING.md tells what has to be set up once.
+name: Release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is everything ready for this version?
+        run: python3 tools/release.py check "$GITHUB_REF_NAME"
+      - name: No known security holes in the packages
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit
+          cd app && npm audit
+      - name: Tools for a Windows program
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nsis
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu
+          rustup default stable
+      - name: Build the installer
+        working-directory: app
+        run: |
+          npm ci --ignore-scripts
+          export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=cargo --remap-path-prefix=$GITHUB_WORKSPACE=."
+          npx tauri build --target x86_64-pc-windows-gnu -- --locked
+      - name: Sign it, and make the list that the app reads
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}
+        run: python3 tools/release.py pack target/x86_64-pc-windows-gnu/release/bundle/nsis/*_"${GITHUB_REF_NAME#v}"_x64-setup.exe
+      - name: Put it on the page of releases, as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Printer Buddy ${GITHUB_REF_NAME#v}" --notes-file release/notes.md release/*.exe release/*.sig release/latest.json

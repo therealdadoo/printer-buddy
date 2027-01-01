@@ -1,0 +1,49 @@
+# Known security holes in the packages, and the tests: at every change, and once a week, because new holes are
+# found in old packages too.
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Known holes in the Rust packages
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit
+      - name: Known holes in the JavaScript packages
+        if: always()
+        working-directory: app
+        run: npm audit
+      - name: Is THIRD-PARTY.md up to date?
+        if: always()
+        run: |
+          (cd app && npm ci --ignore-scripts)
+          python3 tools/third_party.py
+          git diff --exit-code -- THIRD-PARTY.md THIRD-PARTY-LICENSES.txt
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Interface
+        working-directory: app
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          node tree.test.mjs
+      - name: Core and printers
+        run: cargo test --locked -p buddy-core -p buddy-recorder
