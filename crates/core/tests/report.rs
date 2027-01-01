@@ -24,6 +24,8 @@ fn a_report_tells_what_is_needed_and_nothing_private() {
     call("slice", json!({"path": prints.join("No such thing.stl")})).unwrap_err();
     call("trace", json!({"text": "TypeError: x is null at Greenhouse, k3yc0de"})).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2500));
+    // First a copy without a page, whatever publish.json says.
+    std::env::set_var("PRINTER_BUDDY_PAGE", "");
     let r = call("report", json!({"view": {"language": "de", "agent": "Mozilla/5.0 Edg/140", "other": "never shown"}})).unwrap();
     let text = r["text"].as_str().unwrap();
     println!("{text}");
