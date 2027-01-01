@@ -4,9 +4,12 @@
 #   sh tools/opens.sh <package.deb | file.AppImage> <version> [picture.png]
 set -eu
 file=$(readlink -f "$1"); version=$2; picture=${3:-}
+sudo=$(command -v sudo || true)
 case "$file" in
-  *.deb) sudo=$(command -v sudo || true); $sudo apt-get install -y "$file"; app=$(command -v printer-buddy);;
-  *) chmod +x "$file"; app=$file; export APPIMAGE_EXTRACT_AND_RUN=1;;
+  *.deb) $sudo apt-get install -y "$file"; app=$(command -v printer-buddy);;
+  # An AppImage takes the graphics libraries of the system. Every desktop has them, but not a server such as GitHub's.
+  *) $sudo apt-get install -qy libegl1 libgles2 libgl1 libgbm1 > /dev/null
+     chmod +x "$file"; app=$file; export APPIMAGE_EXTRACT_AND_RUN=1;;
 esac
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -z "${DISPLAY:-}" ]; then
   exec dbus-run-session -- xvfb-run -a -s "-screen 0 1400x1000x24" sh "$0" "$@"
