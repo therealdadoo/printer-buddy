@@ -86,7 +86,7 @@ A published copy looks for a new version at the start and once a day, tells the 
 checks a signature first. Nothing is installed while a file is being sliced or sent. This can be switched off; click the
 version at the bottom right, or type `update`. This list and the one of firmware are all that the app reads from the internet.
 
-`publish.json` holds the address of the repository and the public key. It is empty now, so the app looks nowhere.
+`publish.json` holds the address of the repository and the public key. While it is empty, the app looks nowhere.
 [RELEASING.md](RELEASING.md) tells how to publish a version.
 
 ## Copies of the data
