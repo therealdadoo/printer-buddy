@@ -59,6 +59,7 @@ Keep the app running while you print: it can stay beside the clock without a win
 | ELEGOO Slicer | The real program, on Windows |
 | Orca Slicer | The real program, on Linux |
 | PrusaSlicer | The real program, on Linux |
+| Bambu Studio | The real program (2.5), on Linux |
 
 Files from other slicers can be read and counted if they hold the usual notes about filament and time.
 

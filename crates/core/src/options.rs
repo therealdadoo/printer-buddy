@@ -12,8 +12,8 @@ pub struct Row {
     prusa: &'static str,
     label: &'static str,
     kind: &'static str,
-    /// The choices of ELEGOO Slicer and Orca Slicer, and those of PrusaSlicer.
-    lists: [&'static str; 2],
+    /// The choices of ELEGOO Slicer and Orca Slicer, those of PrusaSlicer, and those of Bambu Studio.
+    lists: [&'static str; 3],
 }
 
 /// A setting as the window shows it.
@@ -39,17 +39,21 @@ const BED: &str = "@bed";
 
 static ROWS: LazyLock<Vec<Row>> = LazyLock::new(|| {
     let (mut rows, mut group, mut sets) = (Vec::new(), "", Vec::new());
-    let two = |t: &'static str| t.split_once(" / ").map_or([t, t], |(a, b)| [a, b]);
+    let each = |t: &'static str| {
+        let mut all = t.split(" / ");
+        let orca = all.next().unwrap_or("");
+        [orca, all.next().unwrap_or(orca), all.next().unwrap_or(orca)]
+    };
     for l in include_str!("options.txt").lines().filter(|l| !l.starts_with('#')) {
         if let Some(g) = l.strip_prefix("== ") {
             group = g;
         } else if let Some((name, list)) = l.strip_prefix(": ").and_then(|l| l.split_once(" = ")) {
-            sets.push((name, two(list)));
+            sets.push((name, each(list)));
         } else if let [orca, prusa, label, kind] = l.split('|').map(str::trim).collect::<Vec<_>>()[..] {
             let lists = match kind.strip_prefix('@') {
-                Some(name) => sets.iter().find(|s| s.0 == name).map_or([""; 2], |s| s.1),
-                None if kind.contains('=') => two(kind),
-                None => [""; 2],
+                Some(name) => sets.iter().find(|s| s.0 == name).map_or([""; 3], |s| s.1),
+                None if kind.contains('=') => each(kind),
+                None => [""; 3],
             };
             rows.push(Row { group, orca, prusa, label, kind: if lists[0].is_empty() { kind } else { "" }, lists });
         }
@@ -73,7 +77,7 @@ impl Row {
     }
 
     fn choices(&self, make: Make) -> Vec<[&'static str; 2]> {
-        let all = self.lists[usize::from(make == Make::Prusa)];
+        let all = self.lists[match make { Make::Elegoo | Make::Orca => 0, Make::Prusa => 1, Make::Bambu => 2 }];
         all.split("; ").filter_map(|c| c.trim().split_once('=')).map(|(v, n)| [v, n]).collect()
     }
 }
@@ -86,6 +90,28 @@ pub fn row(make: Make, key: &str) -> Option<(&'static Row, &'static str)> {
         }
     }
     ROWS.iter().find(|r| r.key(make) == key && key != "-" && key != BED).map(|r| (r, r.key(make)))
+}
+
+/// The slicers of one family have other words for some choices, and take their usual one in silence for a word
+/// that they do not know. So each gets its own word, or else keeps what `was` there.
+pub fn translate(make: Make, all: &mut Value, was: &Value) {
+    for r in ROWS.iter().filter(|r| r.orca != "-" && !r.lists[0].is_empty()) {
+        let one = |v: &Value| v.as_str().or_else(|| v[0].as_str()).map(str::to_string);
+        let (now, old) = (one(&all[r.orca]), one(&was[r.orca]));
+        let (Some(now), known) = (now.filter(|n| Some(n) != old.as_ref()), r.choices(make)) else { continue };
+        if known.iter().any(|c| c[0] == now) {
+            continue;
+        }
+        let name = [Make::Orca, Make::Bambu].iter().flat_map(|m| r.choices(*m)).find(|c| c[0] == now).map(|c| c[1]);
+        let same = known.iter().find(|c| Some(c[1]) == name).map(|c| c[0].to_string());
+        // Newer versions of the others can have more than the app knows.
+        let Some(new) = same.or(if make == Make::Bambu { old.or(Some(String::new())) } else { None }) else { continue };
+        if new.is_empty() {
+            all.as_object_mut().map(|a| a.remove(r.orca));
+        } else {
+            all[r.orca] = if let Value::Array(a) = &all[r.orca] { vec![new; a.len().max(1)].into() } else { new.into() };
+        }
+    }
 }
 
 /// The settings that this slicer has. `value` gives what one holds, `bed` is the one of the plate in use.
@@ -168,7 +194,7 @@ mod tests {
         assert!(ROWS.len() > 170);
         for r in ROWS.iter() {
             assert!(!r.group.is_empty() && !r.label.is_empty() && (r.kind.is_empty() != r.lists[0].is_empty()), "{}", r.label);
-            for m in [Make::Orca, Make::Prusa] {
+            for m in Make::ALL {
                 let k = r.key(m);
                 assert!(k == "-" || k == BED || ROWS.iter().filter(|x| x.key(m) == k).count() == 1, "{k} is there twice");
                 assert!(r.choices(m).iter().all(|c| !c[0].is_empty() && !c[1].contains('=')), "{k}");
@@ -196,6 +222,12 @@ mod tests {
         assert_eq!(one("fuzzy_skin").choices[0], ["disabled_fuzzy", "Off"]);
         assert!(one("fan_min_speed").clean("40.5").is_err());
         assert!(same("0.20", "0.2") && !same("20%", "20") && !same("grid", "line"));
+        let mut all = serde_json::json!({"sparse_infill_pattern": "rectilinear", "top_surface_pattern": ["monotonic"], "support_style": "organic", "ensure_vertical_shell_thickness": "ensure_moderate", "enable_arc_fitting": "enabled", "seam_position": "aligned_back", "wall_loops": "3"});
+        let was = serde_json::json!({"sparse_infill_pattern": "gyroid", "ensure_vertical_shell_thickness": "partial"});
+        translate(Make::Bambu, &mut all, &was);
+        assert_eq!(all, serde_json::json!({"sparse_infill_pattern": "zig-zag", "top_surface_pattern": ["monotonic"], "support_style": "tree_organic", "ensure_vertical_shell_thickness": "partial", "enable_arc_fitting": "1", "wall_loops": "3"}));
+        translate(Make::Orca, &mut all, &was);
+        assert_eq!((&all["sparse_infill_pattern"], &all["support_style"]), (&"rectilinear".into(), &"organic".into()));
         assert!(list(Make::Prusa, None, &|k, _| (k == "seam_position").then(|| "rear".into()))[0].choices.contains(&["rear", "Back"]));
     }
 }

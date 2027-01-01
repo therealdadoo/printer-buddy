@@ -317,6 +317,10 @@ fn read_details(c: &str, info: &mut GcodeInfo) {
         let s = s.split(" on ").next().unwrap_or(s).trim();
         info.slicer.get_or_insert_with(|| s.to_string());
     }
+    // Bambu Studio only writes its name.
+    if c.starts_with("BambuStudio ") {
+        info.slicer.get_or_insert_with(|| c.trim().to_string());
+    }
     // One line can hold two of these: "model printing time: 1h; total estimated time: 2h".
     for part in c.split(';') {
         let Some((k, v)) = part.split_once('=').or_else(|| part.split_once(':')) else {

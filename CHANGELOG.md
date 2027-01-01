@@ -2,6 +2,11 @@
 
 `tools/release.py` takes the part of a version from here for its page on GitHub, and the app shows it.
 
+## Next
+
+- Bambu Studio can be used for exact numbers, like the other slicers: with the printer, print settings, filament and plate that are chosen in it. Choose it under Files > Settings. Tested with version 2.5 on Linux, not yet on Windows.
+- Files that Bambu Studio has sliced show the printer, nozzle, plate and temperatures they were made for, and the name of the slicer.
+
 ## 0.2.40
 
 - Much quicker with large projects. The Dashboard waited for seconds with thousands of files in projects, and the app could stand still for minutes when many prints had finished while it was closed.

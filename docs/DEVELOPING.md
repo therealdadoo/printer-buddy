@@ -2,11 +2,11 @@
 
 For people who want to change or build it. [The README](../README.md) tells what it does and how to use it.
 
-The Files screen shows a preview of every STL, OBJ, 3MF and G-code file in the chosen folders. Files that are not sliced yet get an estimate of grams and time from their shape (`crates/core/src/model.rs`). When ELEGOO Slicer, Orca Slicer or PrusaSlicer is installed, the app can run it without its window for exact numbers (`crates/core/src/slicer.rs`, and `prusa.rs` for the settings of PrusaSlicer): one file at a time, on one core, with a memory limit of 3 GB.
+The Files screen shows a preview of every STL, OBJ, 3MF and G-code file in the chosen folders. Files that are not sliced yet get an estimate of grams and time from their shape (`crates/core/src/model.rs`). When ELEGOO Slicer, Orca Slicer, Bambu Studio or PrusaSlicer is installed, the app can run it without its window for exact numbers (`crates/core/src/slicer.rs`, and `prusa.rs` for the settings of PrusaSlicer): one file at a time, on one core, with a memory limit of 3 GB.
 
-"Layers and all settings" opens a window for one file. It offers the settings that the chosen slicer lists of itself (`crates/core/src/options.rs`; `options.txt` holds the names and units), so the list follows the slicer and its version. A setting that is not in `options.txt` is not offered. The sliced file is drawn layer by layer from an index of where its layers begin (`crates/recorder/src/layers.rs`).
+"Layers and all settings" opens a window for one file. It offers the settings that the chosen slicer lists of itself (`crates/core/src/options.rs`; `options.txt` holds the names and units), so the list follows the slicer and its version. A setting that is not in `options.txt` is not offered. Bambu Studio has other words than Orca Slicer for some choices, and replaces a word that it does not know without a message; `options::translate` gives each slicer its own. The sliced file is drawn layer by layer from an index of where its layers begin (`crates/recorder/src/layers.rs`).
 
-"New plate" and "Several on one plate" put models and copies together (`crates/core/src/layout.rs` for the geometry, `plates.rs` for the commands). The app writes each plate as a 3MF file with shapes and places only, in its own data folder, and makes it again when one of its models changes. From there it is sliced and printed like any other file. The slicer is told not to arrange it. "Arrange all" puts the group in the middle, away from the edges, and leaves more room between parts when the print settings have supports or a wide brim. `crates/core/tests/layout.rs` checks the places with a real Orca Slicer and PrusaSlicer.
+"New plate" and "Several on one plate" put models and copies together (`crates/core/src/layout.rs` for the geometry, `plates.rs` for the commands). The app writes each plate as a 3MF file with shapes and places only, in its own data folder, and makes it again when one of its models changes. From there it is sliced and printed like any other file. The slicer is told not to arrange it. "Arrange all" puts the group in the middle, away from the edges, and leaves more room between parts when the print settings have supports or a wide brim. `crates/core/tests/layout.rs` checks the places with a real Orca Slicer, Bambu Studio and PrusaSlicer.
 
 The 3D view (`app/src/solid.tsx`) uses WebGL 2 without a library. The core sends lines and triangles as bytes (`solid` in `crates/core/src/api.rs`), at most 2 million points or 500,000 triangles. Lines that lie inside a print are read only when the outside is hidden. Nothing is drawn while nothing changes. A computer without WebGL gets the view from above.
 
@@ -62,6 +62,14 @@ Printers and slicers can be mixed freely. What belongs to slicing is kept for ea
 the slicer, its settings, the settings of each file and the sliced version. Printers of the same model share them. The app finds
 the settings for a Centauri Carbon 2 or a Bambu Lab printer by the model. Klipper, OctoPrint and PrusaLink do not tell the
 model, so with several printers the app asks for the right settings under Files > Settings.
+
+## Tests with real slicers
+
+The tests use small stand-ins. Name a real program and its settings to run those that need one; they are skipped otherwise:
+
+    BUDDY_REAL_BAMBU=/path/bambu-studio BUDDY_BAMBU_PROFILES=/path/resources/profiles cargo test -p buddy-core
+
+`BUDDY_REAL_SLICER` and `BUDDY_REAL_PROFILES` do the same for Orca Slicer, `BUDDY_REAL_PRUSA` and `BUDDY_PRUSA_PROFILES` for PrusaSlicer.
 
 ## Languages
 

@@ -145,11 +145,22 @@ fn script(d: &Path) -> (std::path::PathBuf, String) {
 #[test]
 fn orca_starts_no_program_for_a_stranger() {
     let (Some(exe), Some(profiles)) = (std::env::var_os("BUDDY_REAL_SLICER"), std::env::var_os("BUDDY_REAL_PROFILES")) else { return };
+    let conf = json!({"presets": {"machine": "Elegoo Centauri Carbon 2 0.4 nozzle", "process": "0.20mm Standard @Elegoo CC2 0.4 nozzle", "filaments": ["Elegoo PLA @ECC2"]}});
+    starts_nothing(Make::Orca, exe, profiles, "OrcaSlicer.conf", conf);
+}
+
+#[test]
+fn bambu_studio_starts_no_program_for_a_stranger() {
+    let (Some(exe), Some(profiles)) = (std::env::var_os("BUDDY_REAL_BAMBU"), std::env::var_os("BUDDY_BAMBU_PROFILES")) else { return };
+    starts_nothing(Make::Bambu, exe, profiles, "BambuStudio.conf", json!({"presets": {"machine": "Bambu Lab A1 0.4 nozzle", "process": "0.20mm Standard @BBL A1", "filaments": ["Generic PLA @BBL A1"]}}));
+}
+
+fn starts_nothing(make: Make, exe: std::ffi::OsString, profiles: std::ffi::OsString, name: &str, conf: Value) {
     let t = tempfile::tempdir().unwrap();
     let d = t.path();
     std::os::unix::fs::symlink(profiles, d.join("system")).unwrap();
-    let s = Slicer { make: Make::Orca, exe: exe.into(), data: d.into() };
-    fs::write(d.join("OrcaSlicer.conf"), json!({"presets": {"machine": "Elegoo Centauri Carbon 2 0.4 nozzle", "process": "0.20mm Standard @Elegoo CC2 0.4 nozzle", "filaments": ["Elegoo PLA @ECC2"]}}).to_string()).unwrap();
+    let s = Slicer { make, exe: exe.into(), data: d.into() };
+    fs::write(d.join(name), conf.to_string()).unwrap();
     let cube = d.join("cube.stl");
     fs::write(&cube, buddy_core::model::cube(10.0)).unwrap();
     let good = d.join("good.3mf");

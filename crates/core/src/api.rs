@@ -32,7 +32,7 @@ fn text(a: &Value, k: &str) -> Res<String> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Preset { pub(crate) name: String, family: String, tune: Tune }
 
-/// ELEGOO Slicer and Orca Slicer share their settings.
+/// ELEGOO Slicer, Orca Slicer and Bambu Studio share their settings.
 fn family(m: Make) -> &'static str {
     if m == Make::Prusa { "prusa" } else { "orca" }
 }
@@ -599,10 +599,10 @@ impl App {
                 } else {
                     let p = a["path"].as_str().unwrap_or("").trim().trim_matches('"').to_string();
                     if !std::path::Path::new(&p).is_file() {
-                        return Err("There is no program at that place. Give the full path of elegoo-slicer.exe, orca-slicer.exe or prusa-slicer.exe.".into());
+                        return Err("There is no program at that place. Give the full path of elegoo-slicer.exe, orca-slicer.exe, bambu-studio.exe or prusa-slicer.exe.".into());
                     }
                     // This program will be started, so nothing else can be put here.
-                    let make = Make::of(&p).ok_or("Choose elegoo-slicer.exe, orca-slicer.exe or prusa-slicer.exe.")?;
+                    let make = Make::of(&p).ok_or("Choose elegoo-slicer.exe, orca-slicer.exe, bambu-studio.exe or prusa-slicer.exe.")?;
                     led.set(&make.setting("slicer"), &p)?;
                     led.set_for("slicer make", &target, make.id())?;
                 }

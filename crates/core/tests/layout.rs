@@ -46,7 +46,8 @@ fn check(s: &Slicer, d: &Path, others: [&str; 2]) {
         let r = slice(s, &p, &file, &tune, &d.join("work"), None, &|| false).unwrap();
         let [x, y] = room.middle();
         // The nozzle of this printer is not where the printer thinks; the slicer makes up for it.
-        let y = if s.make == Make::Orca { y - 1.5 } else { y };
+        let off = p.machine["extruder_offset"][0].as_str().and_then(|o| o.split_once('x')?.1.parse::<f64>().ok()).filter(|_| s.make != Make::Prusa);
+        let y = y - off.unwrap_or(0.0);
         let want = [[x - 80.0, x + 84.1], [y - 70.0, y + 59.1], [0.2, 40.0]];
         let got = r.info.reach.unwrap();
         println!("{:?} {:?} g {:?} {:?} {:.1} s", s.make, r.info.grams(), got, want, r.took_s);
@@ -71,6 +72,20 @@ fn a_real_slicer_keeps_the_places() {
     let s = Slicer { make: Make::Orca, exe: exe.into(), data: d.path().into() };
     check(&s, d.path(), ["skirt_loops", "brim_width"]);
     arranged(&s, d.path(), &[("brim_type", "outer_only"), ("brim_width", "5")]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_real_bambu_studio_keeps_the_places() {
+    let (Some(exe), Some(profiles)) = (std::env::var_os("BUDDY_REAL_BAMBU"), std::env::var_os("BUDDY_BAMBU_PROFILES")) else { return };
+    for (machine, process, filament) in [("Bambu Lab A1 0.4 nozzle", "0.20mm Standard @BBL A1", "Generic PLA @BBL A1"), ("Bambu Lab P1S 0.4 nozzle", "0.20mm Standard @BBL X1C", "Generic PLA")] {
+        let d = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(&profiles, d.path().join("system")).unwrap();
+        std::fs::write(d.path().join("BambuStudio.conf"), serde_json::json!({"presets": {"machine": machine, "process": process, "filaments": [filament]}}).to_string()).unwrap();
+        let s = Slicer { make: Make::Bambu, exe: exe.clone().into(), data: d.path().into() };
+        check(&s, d.path(), ["skirt_loops", "brim_width"]);
+        arranged(&s, d.path(), &[("brim_type", "outer_only"), ("brim_width", "5")]);
+    }
 }
 
 #[test]

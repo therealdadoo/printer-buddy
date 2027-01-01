@@ -20,40 +20,50 @@ const PATIENCE: Duration = Duration::from_secs(15 * 60);
 /// More than any normal print needs, and little enough for a computer with 8 GB.
 const MAX_MEMORY: u64 = 3 << 30;
 
-/// The slicers that can be run. The first two are of one family, and take the same settings and commands.
+/// The slicers that can be run. All but PrusaSlicer are of one family, and take the same settings and commands.
 /// What is different for PrusaSlicer is in `prusa.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Make { Elegoo, Orca, Prusa }
+pub enum Make { Elegoo, Orca, Prusa, Bambu }
 
 impl Make {
-    /// The first one found counts, unless the user chooses.
-    pub const ALL: [Make; 3] = [Make::Elegoo, Make::Orca, Make::Prusa];
+    /// The first one found counts, unless the user chooses. A new one goes to the end, so that nobody's changes.
+    pub const ALL: [Make; 4] = [Make::Elegoo, Make::Orca, Make::Prusa, Make::Bambu];
 
     pub fn name(self) -> &'static str {
-        match self { Make::Elegoo => "ELEGOO Slicer", Make::Orca => "Orca Slicer", Make::Prusa => "PrusaSlicer" }
+        match self { Make::Elegoo => "ELEGOO Slicer", Make::Orca => "Orca Slicer", Make::Prusa => "PrusaSlicer", Make::Bambu => "Bambu Studio" }
     }
 
     pub fn id(self) -> &'static str {
-        match self { Make::Elegoo => "elegoo", Make::Orca => "orca", Make::Prusa => "prusa" }
+        match self { Make::Elegoo => "elegoo", Make::Orca => "orca", Make::Prusa => "prusa", Make::Bambu => "bambu" }
     }
 
     pub fn read(id: &str) -> Option<Make> {
         Make::ALL.into_iter().find(|m| m.id() == id)
     }
 
-    /// Its folders and its entry in Windows are called so.
+    /// The folder with its settings is called so, and the file with its notes.
     fn folder(self) -> &'static str {
-        match self { Make::Elegoo => "ElegooSlicer", Make::Orca => "OrcaSlicer", Make::Prusa => "PrusaSlicer" }
+        match self { Make::Elegoo => "ElegooSlicer", Make::Orca => "OrcaSlicer", Make::Prusa => "PrusaSlicer", Make::Bambu => "BambuStudio" }
+    }
+
+    /// The folder of its program and its entry in Windows are called so.
+    fn place(self) -> &'static str {
+        if self == Make::Bambu { "Bambu Studio" } else { self.folder() }
+    }
+
+    /// The folder of the settings that come with it for the printers of its own maker.
+    fn house(self) -> &'static str {
+        if self == Make::Bambu { "BBL" } else { "Elegoo" }
     }
 
     fn program(self) -> &'static str {
-        match self { Make::Elegoo => "elegoo-slicer", Make::Orca => "orca-slicer", Make::Prusa => "prusa-slicer" }
+        match self { Make::Elegoo => "elegoo-slicer", Make::Orca => "orca-slicer", Make::Prusa => "prusa-slicer", Make::Bambu => "bambu-studio" }
     }
 
-    /// What was last used with each printer is noted there.
+    /// What was last used with each printer is noted there. Bambu Studio keeps only what is chosen now.
     fn list(self) -> &'static str {
-        match self { Make::Elegoo => "elegoo_presets", Make::Orca => "orca_presets", Make::Prusa => "" }
+        match self { Make::Elegoo => "elegoo_presets", Make::Orca => "orca_presets", Make::Prusa | Make::Bambu => "" }
     }
 
     /// Which slicer is a program, by its file name?
@@ -70,25 +80,25 @@ impl Make {
     }
 
     fn data(self) -> Option<PathBuf> {
-        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER_DATA", Make::Orca => "PRINTER_BUDDY_ORCA_DATA", Make::Prusa => "PRINTER_BUDDY_PRUSA_DATA" };
+        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER_DATA", Make::Orca => "PRINTER_BUDDY_ORCA_DATA", Make::Prusa => "PRINTER_BUDDY_PRUSA_DATA", Make::Bambu => "PRINTER_BUDDY_BAMBU_DATA" };
         let usual = || Some(if cfg!(windows) { PathBuf::from(std::env::var_os("APPDATA")?) } else { PathBuf::from(std::env::var_os("HOME")?).join(".config") }.join(self.folder()));
         std::env::var_os(test).map(PathBuf::from).or_else(usual)
     }
 
     /// Finds the program. `given` is a path that the user gave.
     fn find(self, given: Option<&str>) -> Option<Slicer> {
-        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER", Make::Orca => "PRINTER_BUDDY_ORCA", Make::Prusa => "PRINTER_BUDDY_PRUSA" };
+        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER", Make::Orca => "PRINTER_BUDDY_ORCA", Make::Prusa => "PRINTER_BUDDY_PRUSA", Make::Bambu => "PRINTER_BUDDY_BAMBU" };
         let given = given.filter(|c| Make::of(c) == Some(self)).map(PathBuf::from); // it will be started, so nothing else
         let env = std::env::var_os(test).map(PathBuf::from);
         let places: Vec<PathBuf> = if cfg!(windows) {
             ["ProgramW6432", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(std::env::var_os).map(|p| {
                 let p = PathBuf::from(p);
-                if self == Make::Prusa { p.join("Prusa3D") } else { p }.join(self.folder()).join(format!("{}.exe", self.program()))
+                if self == Make::Prusa { p.join("Prusa3D") } else { p }.join(self.place()).join(format!("{}.exe", self.program()))
             }).collect()
         } else {
             std::env::var_os("PATH").iter().flat_map(std::env::split_paths).map(|p| p.join(self.program())).collect()
         };
-        let exe = given.into_iter().chain(env).chain(run::installed(self.folder())).chain(places).find(|p| p.is_file())?;
+        let exe = given.into_iter().chain(env).chain(run::installed(self.place())).chain(places).find(|p| p.is_file())?;
         // The program with a window says nothing about what went wrong.
         let console = exe.with_file_name("prusa-slicer-console.exe");
         let exe = if self == Make::Prusa && console.is_file() { console } else { exe };
@@ -149,8 +159,18 @@ fn seek(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
     subs.filter(|_| depth < 5).find_map(|x| seek(&x.path(), name, depth + 1))
 }
 
+/// The name that is written in a settings file.
+fn called(file: &Path) -> Option<String> {
+    let v: Value = serde_json::from_slice(&fs::read(file).ok()?).ok()?;
+    text(&v["name"]).map(Into::into)
+}
+
 fn find(s: &Slicer, user: &str, kind: &str, name: &str, vendor: Option<&Path>, own: bool) -> Option<Found> {
     // Names are file names here; one with a path in it is not a name.
+    // Bambu Studio has a few with a stroke in the name, and another sign for it in the file's.
+    if s.make == Make::Bambu && name.contains('/') {
+        return ["-", " "].iter().find_map(|x| find(s, user, kind, &name.replace('/', x), vendor, false)).filter(|f| called(&f.file).as_deref() == Some(name));
+    }
     if name.is_empty() || name.contains(['/', '\\', ':']) {
         return None;
     }
@@ -164,17 +184,21 @@ fn find(s: &Slicer, user: &str, kind: &str, name: &str, vendor: Option<&Path>, o
     }
     let system = s.data.join("system");
     let all = fs::read_dir(&system).ok()?.flatten().map(|x| x.path()).filter(|p| p.is_dir());
-    let mut dirs: Vec<PathBuf> = vendor.map(Path::to_path_buf).into_iter().chain([system.join("Elegoo")]).collect();
+    let mut dirs: Vec<PathBuf> = vendor.map(Path::to_path_buf).into_iter().chain([system.join(s.make.house())]).collect();
     dirs.extend(all);
     dirs.into_iter().find_map(|d| Some(Found { file: seek(&d.join(kind), &file, 0)?, vendor: Some(d) }))
 }
 
-/// Settings with everything they take over from others.
-fn whole(s: &Slicer, user: &str, kind: &str, name: &str) -> Result<Map<String, Value>, String> {
-    let (mut layers, mut next, mut vendor, mut own) = (Vec::new(), name.to_string(), None, true);
+/// Settings with everything they take over from others. Those of the same maker as `vendor` come first.
+fn whole(s: &Slicer, user: &str, kind: &str, name: &str, vendor: Option<PathBuf>) -> Result<Map<String, Value>, String> {
+    let (mut layers, mut next, mut vendor, mut own) = (Vec::new(), name.to_string(), vendor, true);
+    let read = |name: &str, vendor: Option<&Path>, own: bool| {
+        let f = find(s, user, kind, name, vendor, own).ok_or_else(|| format!("The settings \"{name}\" of {} cannot be found.", s.make.name()))?;
+        let v: Map<String, Value> = fs::read(&f.file).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or_else(|| format!("The settings \"{name}\" of {} cannot be read.", s.make.name()))?;
+        Ok::<_, String>((f, v))
+    };
     while !next.is_empty() {
-        let f = find(s, user, kind, &next, vendor.as_deref(), own).ok_or_else(|| format!("The settings \"{next}\" of {} cannot be found.", s.make.name()))?;
-        let v: Map<String, Value> = fs::read(&f.file).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or_else(|| format!("The settings \"{next}\" of {} cannot be read.", s.make.name()))?;
+        let (f, mut v) = read(&next, vendor.as_deref(), own)?;
         // System settings never build on the user's own.
         own = f.vendor.is_none();
         vendor = f.vendor.or(vendor);
@@ -183,7 +207,15 @@ fn whole(s: &Slicer, user: &str, kind: &str, name: &str) -> Result<Map<String, V
             return Err(format!("The settings \"{name}\" of {} build on themselves.", s.make.name()));
         }
         next = parent;
+        // Bambu Studio keeps parts such as the start code in files of their own. They count more than what
+        // these settings build on, and a printer must never start without them.
+        let parts = v.remove("include").and_then(|x| x.as_array().cloned()).unwrap_or_default();
         layers.push(v);
+        for part in parts.iter().rev().filter_map(text) {
+            let (_, mut v) = read(part, vendor.as_deref(), false)?;
+            ["inherits", "include", "instantiation"].iter().for_each(|k| { v.remove(*k); });
+            layers.push(v);
+        }
     }
     let mut all = Map::new();
     layers.into_iter().rev().for_each(|l| all.extend(l));
@@ -242,10 +274,26 @@ fn gather(dir: &Path, into: &mut Presets, depth: usize) {
         } else if p.extension().is_some_and(|e| e == "json") {
             let v = fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok());
             if let (Some(v), Some(n)) = (v, p.file_stem()) {
-                into.insert(n.to_string_lossy().into_owned(), v);
+                let (v, file): (Map<String, Value>, _) = (v, n.to_string_lossy().into_owned());
+                // A stroke in a name cannot be in the file's.
+                let name = v.get("name").and_then(text).filter(|n| n.contains('/') && ["-", " "].iter().any(|x| n.replace('/', x) == file)).map(Into::into);
+                into.insert(name.unwrap_or(file), v);
             }
         }
     }
+}
+
+/// The printer settings that these are built on, themselves first, and the folder of the printer's maker.
+fn family(s: &Slicer, user: &str, machine: &str) -> (Vec<String>, Option<PathBuf>) {
+    let mut printers = vec![machine.to_string()];
+    while let Some(up) = find(s, user, "machine", printers.last().map_or("", String::as_str), None, true).and_then(|f| serde_json::from_slice::<Value>(&fs::read(f.file).ok()?).ok()).and_then(|v| text(&v["inherits"]).map(str::to_string)) {
+        if printers.contains(&up) || printers.len() > 20 {
+            break;
+        }
+        printers.push(up);
+    }
+    let vendor = printers.iter().rev().find_map(|n| find(s, "", "machine", n, None, false)?.vendor);
+    (printers, vendor)
 }
 
 /// All filaments that the slicer has for the printer of a profile: the user's own, those of the
@@ -255,16 +303,8 @@ pub fn filaments(s: &Slicer, p: &Profile) -> Vec<Filament> {
         return prusa::filaments(s, p);
     }
     let notes = notes(s).unwrap_or_default();
-    let machine = p.names()[0].clone();
-    // The user's own printer settings use what the ones they are built on use.
-    let mut printers = vec![machine];
-    while let Some(up) = find(s, folder(&notes), "machine", printers.last().map_or("", String::as_str), None, true).and_then(|f| serde_json::from_slice::<Value>(&fs::read(f.file).ok()?).ok()).and_then(|v| text(&v["inherits"]).map(str::to_string)) {
-        if printers.contains(&up) || printers.len() > 20 {
-            break;
-        }
-        printers.push(up);
-    }
-    let vendor = printers.iter().rev().find_map(|n| find(s, "", "machine", n, None, false)?.vendor).unwrap_or_else(|| s.data.join("system").join("Elegoo"));
+    let (printers, vendor) = family(s, folder(&notes), &p.names()[0]);
+    let vendor = vendor.unwrap_or_else(|| s.data.join("system").join(s.make.house()));
     let library = s.data.join("system").join("OrcaFilamentLibrary");
     let (mut own, mut system, mut shared) = (Presets::new(), Presets::new(), Presets::new());
     let mine = s.data.join("user").join(folder(&notes));
@@ -316,7 +356,7 @@ fn filament(s: &Slicer, p: &Profile, name: &str) -> Result<Value, String> {
         return prusa::filament(s, name);
     }
     let notes = notes(s).unwrap_or_default();
-    let mut f = whole(s, folder(&notes), "filament", name)?;
+    let mut f = whole(s, folder(&notes), "filament", name, family(s, folder(&notes), &p.names()[0]).1)?;
     f.insert("compatible_printers".into(), json!([p.machine["name"]]));
     f.remove("compatible_printers_condition");
     Ok(f.into())
@@ -371,6 +411,24 @@ fn set_up(conf: &Value) -> Vec<String> {
     }).flatten().collect()
 }
 
+/// What Bambu Studio notes for a printer, as the others have it in their list. It forgets print and filament
+/// when another printer is chosen, and keeps the plate of each.
+fn bambu(conf: &Value, machine: &Map<String, Value>, vendor: Option<&Path>) -> Value {
+    let p = &conf["presets"];
+    let mut is = if p["machine"] == machine["name"] { json!({"process": p["process"], "filament": p["filaments"][0]}) } else { json!({}) };
+    let own = text(&machine["name"]).and_then(|n| plate(&conf["user_bed_type_list"][n]));
+    // The plate that a printer comes with is noted with its model.
+    let usual = || {
+        let model = text(machine.get("printer_model")?).filter(|m| !m.contains(['/', '\\', ':']))?;
+        let v: Value = serde_json::from_slice(&fs::read(seek(&vendor?.join("machine"), &format!("{model}.json"), 0)?).ok()?).ok()?;
+        plate(&v["default_bed_type"])
+    };
+    if let Some(x) = own.or_else(usual) {
+        is["curr_bed_type"] = json!(x);
+    }
+    is
+}
+
 /// Like `profile`, but also with a printer that the user named. Tells as well whether the settings are
 /// for one of the `models`; if not, they are what is chosen in the slicer, for another printer.
 pub fn choose(s: &Slicer, models: &[String], machine: Option<&str>) -> Result<(Profile, bool), String> {
@@ -386,17 +444,17 @@ pub fn choose(s: &Slicer, models: &[String], machine: Option<&str>) -> Result<(P
         let model = m.get("printer_model").and_then(Value::as_str).unwrap_or("").to_lowercase();
         models.iter().any(|x| !x.is_empty() && model.ends_with(&x.to_lowercase()))
     };
-    let chosen = text(&conf["presets"]["machine"]).ok_or_else(missing).and_then(|n| whole(s, user, "machine", n));
+    let chosen = text(&conf["presets"]["machine"]).ok_or_else(missing).and_then(|n| whole(s, user, "machine", n, None));
     // Most printers have a 0.4 mm nozzle.
     let usual_size = |m: &Map<String, Value>| m.get("nozzle_diameter").is_none_or(|d| text(&d[0]).or(text(d)) != Some("0.4"));
     let (machine, sure) = match (machine, chosen) {
-        (Some(n), _) => (whole(s, user, "machine", n)?, true),
+        (Some(n), _) => (whole(s, user, "machine", n, None)?, true),
         (None, Ok(m)) if models.is_empty() || ours(&m) => (m, true),
         (None, other) => {
-            let known = list.iter().filter_map(|x| whole(s, user, "machine", text(&x["machine"])?).ok()).filter(|m| ours(m));
+            let known = list.iter().filter_map(|x| whole(s, user, "machine", text(&x["machine"])?, None).ok()).filter(|m| ours(m));
             let known = known.min_by_key(usual_size).or_else(|| {
                 let named = |n: &String| models.iter().any(|x| !x.is_empty() && n.to_lowercase().contains(&x.to_lowercase()));
-                set_up(&conf).into_iter().filter(named).filter_map(|n| whole(s, user, "machine", &n).ok()).filter(|m| ours(m)).min_by_key(usual_size)
+                set_up(&conf).into_iter().filter(named).filter_map(|n| whole(s, user, "machine", &n, None).ok()).filter(|m| ours(m)).min_by_key(usual_size)
             });
             match known {
                 Some(m) => (m, true),
@@ -404,13 +462,16 @@ pub fn choose(s: &Slicer, models: &[String], machine: Option<&str>) -> Result<(P
             }
         }
     };
-    let last = list.iter().find(|x| x["machine"] == machine["name"]).unwrap_or(&Value::Null);
+    let name = text(&machine["name"]).unwrap_or("");
+    let vendor = family(s, user, name).1;
+    let now = if s.make == Make::Bambu { bambu(&conf, &machine, vendor.as_deref()) } else { Value::Null };
+    let last = list.iter().find(|x| x["machine"] == name).unwrap_or(&now);
     let get = |kind: &str, usual: &str| {
         let usual = machine.get(usual).and_then(|v| text(v).or(text(&v[0])));
         match text(&last[kind]).filter(|n| *n != "Default Setting" && *n != "Default Filament") {
             // Settings that came inside a project are not saved as a file.
-            Some(n) => whole(s, user, kind, n).or_else(|why| match usual { Some(u) if n.ends_with(".3mf)") => whole(s, user, kind, u), _ => Err(why) }),
-            None => whole(s, user, kind, usual.ok_or_else(missing)?),
+            Some(n) => whole(s, user, kind, n, vendor.clone()).or_else(|why| match usual { Some(u) if n.ends_with(".3mf)") => whole(s, user, kind, u, vendor.clone()), _ => Err(why) }),
+            None => whole(s, user, kind, usual.ok_or_else(missing)?, vendor.clone()),
         }
     };
     let (mut process, mut filament) = (get("process", "default_print_profile")?, get("filament", "default_filament_profile")?);
@@ -553,8 +614,8 @@ impl Tune {
     }
 
     /// Changes the print settings. Returns the names of those that a single object must not overrule.
-    fn shape(&self, process: &mut Value) -> Vec<&'static str> {
-        let mut set = Vec::new();
+    fn shape(&self, make: Make, process: &mut Value) -> Vec<&'static str> {
+        let (was, mut set) = (process.clone(), Vec::new());
         let mut one = |k: &'static str, v: String| { put(process, k, &v); set.push(k); };
         if let Some(on) = self.supports {
             one("enable_support", u8::from(on).to_string());
@@ -583,6 +644,7 @@ impl Tune {
             }
         }
         self.others(process, false, &mut set);
+        options::translate(make, process, &was);
         set
     }
 
@@ -631,7 +693,7 @@ fn exchange(project: &mut Value, filament: &Value) {
     project["filament_settings_id"] = json!(vec![&filament["name"]; n]);
 }
 
-fn settle(p: &Profile, file: &Path, filament: Option<&Value>) -> Plan {
+fn settle(make: Make, p: &Profile, file: &Path, filament: Option<&Value>) -> Plan {
     let mut project = if is_3mf(file) { project(file) } else { None };
     if let (Some(v), Some(f)) = (project.as_mut().filter(|v| p.machine["printer_model"] == v["printer_model"]), filament) {
         exchange(v, f);
@@ -648,6 +710,7 @@ fn settle(p: &Profile, file: &Path, filament: Option<&Value>) -> Plan {
         other => {
             let mut process = p.process.clone();
             let mixed = other.is_some_and(|v| take_over(&mut process, &v));
+            options::translate(make, &mut process, &p.process);
             Plan { process, filament: filament.unwrap_or(&p.filament).clone(), machine: p.machine.clone(), own: false, mixed }
         }
     }
@@ -671,7 +734,7 @@ fn usual_in(s: &Slicer, p: &Profile, file: &Path, name: Option<&str>) -> Result<
     if s.make == Make::Prusa {
         return Ok(prusa::usual(p, &prusa::settle(p, prusa_project(file), other.as_ref())));
     }
-    let s = settle(p, file, other.as_ref());
+    let s = settle(s.make, p, file, other.as_ref());
     let whole = |v: Option<f64>| v.filter(|v| *v >= 0.0).map(|v| v.round() as u32);
     let plate = plate(&s.process["curr_bed_type"]).unwrap_or(PLATES[0].0);
     let bed = PLATES.iter().find(|x| x.0 == plate).map_or("", |x| x.1);
@@ -724,7 +787,7 @@ pub fn known(s: &Slicer, p: &Profile, work: &Path, stop: &dyn Fn() -> bool) -> R
 
 fn known_in(s: &Slicer, p: &Profile, work: &Path, stop: &dyn Fn() -> bool) -> Result<Map<String, Value>, String> {
     let mut c = Command::new(&s.exe);
-    c.arg("--datadir").arg(work.join("data"));
+    apart(s, &mut c, work);
     let to = work.join("all");
     if s.make == Make::Prusa {
         fs::write(work.join("settings.ini"), prusa::lines(&prusa::settle(p, None, None).all, "")).map_err(|x| x.to_string())?;
@@ -757,12 +820,16 @@ pub fn options(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, known: &Map<St
         let known = Value::Object(known.clone());
         return Ok(options::list(s.make, None, &|k, _| prusa::first(&all, k).or_else(|| prusa::first(&known, k)).map(Into::into)));
     }
-    let mut plan = settle(p, file, other.as_ref());
-    main.shape(&mut plan.process);
+    let mut plan = settle(s.make, p, file, other.as_ref());
+    main.shape(s.make, &mut plan.process);
     main.heat(&mut plan.filament);
     let plate = plate(&plan.process["curr_bed_type"]).unwrap_or(PLATES[0].0);
     let bed = PLATES.iter().zip(FIRST_BED).find(|x| x.0.0 == plate).map(|x| x.1);
     let get = |k: &str, of_filament: bool| {
+        // Some settings that come with Bambu Studio are leftovers, which it does not know itself.
+        if s.make == Make::Bambu && !known.contains_key(k) {
+            return None;
+        }
         let from = if of_filament { &plan.filament } else { &plan.process };
         first(&from[k]).or_else(|| known.get(k).and_then(first)).map(|v| v.trim().to_string())
     };
@@ -956,7 +1023,10 @@ pub struct Label {
     pub supports: Option<bool>,
 }
 
-/// Reads the settings that the slicer writes at the end of a sliced file.
+/// Around the settings in a file of Bambu Studio, which has them at its beginning.
+const BLOCK: [&str; 2] = ["; CONFIG_BLOCK_START", "; CONFIG_BLOCK_END"];
+
+/// Reads the settings that the slicer writes into a sliced file, mostly at its end.
 pub fn label(file: &Path) -> std::io::Result<Label> {
     let mut f = File::open(file)?;
     let n = f.metadata()?.len();
@@ -964,11 +1034,13 @@ pub fn label(file: &Path) -> std::io::Result<Label> {
     let binary = first == bgcode::MARK;
     f.rewind()?;
     // Cura says what it knows at the beginning, and gives no settings.
-    let (mut made_for, mut heat) = (None, [None; 2]);
+    let (mut made_for, mut heat, mut front) = (None, [None; 2], false);
     for l in BufReader::new((&f).take(if binary { 0 } else { 40_000 })).split(b'\n') {
         let l = l?; // at most the 40,000
         let l = String::from_utf8_lossy(&l);
         let l = l.trim();
+        // The others have such a block at the end, far behind the commands.
+        front |= l == BLOCK[0];
         if let Some(x) = l.strip_prefix(";TARGET_MACHINE.NAME:").filter(|x| !x.is_empty()) {
             made_for = Some(x.to_string());
         }
@@ -978,7 +1050,7 @@ pub fn label(file: &Path) -> std::io::Result<Label> {
         heat[i] = heat[i].or(to.map(|t| t.round() as u32));
     }
     // A binary file has them before its commands.
-    f.seek(SeekFrom::Start(if binary { 0 } else { n.saturating_sub(400_000) }))?;
+    f.seek(SeekFrom::Start(if binary || front { 0 } else { n.saturating_sub(400_000) }))?;
     let mut all = Map::new();
     let (mut r, mut l, mut read) = (bgcode::open(BufReader::new(f))?, Vec::new(), 0);
     loop {
@@ -989,6 +1061,9 @@ pub fn label(file: &Path) -> std::io::Result<Label> {
             break;
         }
         let l = String::from_utf8_lossy(&l);
+        if front && l.trim_end() == BLOCK[1] {
+            break;
+        }
         if let Some((k, v)) = l.strip_prefix("; ").and_then(|l| l.split_once(" = ")) {
             // One value for each filament or nozzle; these files use one.
             let v = v.trim().trim_matches('"');
@@ -1137,9 +1212,9 @@ fn changed(is: &Value, was: &Value) -> Vec<String> {
 
 /// Changes a project, which holds everything together. It also lists what is changed in it, and the
 /// slicer takes back every other difference. The names that no object may overrule are returned.
-fn retune(all: &mut Value, tune: &Tune, exchanged: bool) -> Vec<&'static str> {
+fn retune(make: Make, all: &mut Value, tune: &Tune, exchanged: bool) -> Vec<&'static str> {
     let before = all.clone();
-    let over = tune.shape(all);
+    let over = tune.shape(make, all);
     let shaped = all.clone();
     tune.heat(all);
     let (print, heat) = (changed(&shaped, &before), changed(all, &shaped));
@@ -1189,15 +1264,15 @@ fn project_in(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, work: &Path, st
         return prusa_in(s, p, file, tune, other.as_ref(), work, stop, true).map(|x| x.1);
     }
     let exchanged = other.is_some();
-    let Plan { mut process, mut filament, own, .. } = settle(p, file, other.as_ref());
+    let Plan { mut process, mut filament, own, .. } = settle(s.make, p, file, other.as_ref());
     let new = work.join("new.3mf");
     if own {
-        let over = retune(&mut process, tune, exchanged);
+        let over = retune(s.make, &mut process, tune, exchanged);
         rewrite(file, &new, Some(&process), &over)?;
         return Ok(new);
     }
     let before = filament.clone();
-    let over = tune.shape(&mut process);
+    let over = tune.shape(s.make, &mut process);
     tune.heat(&mut filament);
     let mut source = file.to_path_buf();
     if is_3mf(file) && !over.is_empty() {
@@ -1247,11 +1322,11 @@ fn slice_in(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, work: &Path, stop
         let (plan, _, (took_s, peak_mb, code)) = prusa_in(s, p, file, tune, other.as_ref(), work, stop, false)?;
         return harvest(s, work, took_s, peak_mb, code, plan.own).map(|r| Sliced { mixed: plan.mixed, disarmed, ..r });
     }
-    let Plan { mut process, mut filament, own, mixed, .. } = settle(p, file, other.as_ref());
+    let Plan { mut process, mut filament, own, mixed, .. } = settle(s.make, p, file, other.as_ref());
     let mut source = file.to_path_buf();
     if !tune.is_empty() {
-        let over = if own { retune(&mut process, tune, tune.filament.is_some()) } else {
-            let over = tune.shape(&mut process);
+        let over = if own { retune(s.make, &mut process, tune, tune.filament.is_some()) } else {
+            let over = tune.shape(s.make, &mut process);
             tune.heat(&mut filament);
             over
         };
@@ -1453,6 +1528,14 @@ fn logged(s: &Slicer, c: &mut Command, work: &Path, stop: &dyn Fn() -> bool) -> 
     Ok((began.elapsed().as_secs_f64(), peak_mb, code))
 }
 
+/// Gives the slicer a folder of its own for its settings. Bambu Studio refuses this option. Without its window
+/// it does not touch the user's folder.
+fn apart(s: &Slicer, c: &mut Command, work: &Path) {
+    if s.make != Make::Bambu {
+        c.arg("--datadir").arg(work.join("data"));
+    }
+}
+
 /// Runs the slicer without its window, to slice or only to write a project. Returns the time it took,
 /// the memory and the exit code.
 #[allow(clippy::too_many_arguments)]
@@ -1460,7 +1543,8 @@ fn run_it(s: &Slicer, p: &Profile, (process, filament): (&Value, &Value), file: 
     let out = work.join("out");
     fs::create_dir_all(&out).map_err(|x| x.to_string())?;
     let mut c = Command::new(&s.exe);
-    c.arg("--datadir").arg(work.join("data")).args(if export { ["--export-3mf", PROJECT] } else { ["--slice", "0"] }).arg("--allow-newer-file");
+    apart(s, &mut c, work);
+    c.args(if export { ["--export-3mf", PROJECT] } else { ["--slice", "0"] }).arg("--allow-newer-file");
     // Its log then tells how far it is. That takes no time that could be measured.
     c.args(["--debug", "5"]);
     if !is_3mf(file) {
