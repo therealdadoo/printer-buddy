@@ -6,6 +6,7 @@ import { Meter, number } from './parts';
 import { toneOf } from './print';
 import { about, keyOf, meaning, State, Thumb } from './preview';
 import { Browse, inside } from './browse';
+import { fileMenu } from './menu';
 import { useKept } from './screens/Files';
 import { t, tr } from './i18n';
 import { Window } from './window';
@@ -107,7 +108,7 @@ export function Projects({ all, files, slicer, fit, find, chosen, pick, wish, as
         {isOpen && <>
           {fit && <Best p={p} go={(f) => { const row = rows.get(partOf(f)); if (row) pick(row); at.current?.querySelector(`[data-part="${CSS.escape(`${p.id}|${partOf(f)}`)}"]`)?.scrollIntoView({ block: 'center' }); }} />}
           {!!list.length && <div className="scroll"><table className="t"><thead><tr><th scope="col">{t('File')}</th><th scope="col">{t('Copies')}</th><th scope="col">{t('Printed')}</th><th scope="col" className="n">{t('Each')}</th><th scope="col">{t('Sliced')}</th>{fit && <th scope="col">{t('On this spool')}</th>}<th /></tr></thead>
-            <tbody>{list.filter((f, n) => n < SHOWN || best.has(partOf(f))).map((f) => { const r = rows.get(partOf(f)), k = partOf(f), on = !!r && chosen === keyOf(r), take = best.get(k); return <Fragment key={k}><tr data-part={`${p.id}|${k}`} className={`file${on ? ' on' : ''}${take ? ' best-row' : ''}`} onClick={() => r && pick(r)}>
+            <tbody>{list.filter((f, n) => n < SHOWN || best.has(partOf(f))).map((f) => { const r = rows.get(partOf(f)), k = partOf(f), on = !!r && chosen === keyOf(r), take = best.get(k); return <Fragment key={k}><tr {...(r && fileMenu(r))} data-part={`${p.id}|${k}`} className={`file${on ? ' on' : ''}${take ? ' best-row' : ''}`} onClick={() => r && pick(r)}>
               <th scope="row" title={f.path}><div>{r ? <Thumb f={r} /> : <span className="thumb" />}{r ? <button type="button" className="any" aria-pressed={on} onClick={() => pick(r)}>{f.name}</button> : <span className="any">{f.name}<span className="warn part-gone">{t('no longer in your folders')}</span></span>}</div></th>
               <td onClick={(e) => e.stopPropagation()}><Count label={t('Copies of {}', f.name)} value={f.count} min={1} save={(count) => change(p, f, { count })} />{p.files.length > 1 && <button type="button" className="link" aria-expanded={linking === `${p.id}|${k}`} aria-label={t('What each {} needs', f.name)} title={t('Files whose copies follow this one')} onClick={() => setLinking(linking === `${p.id}|${k}` ? '' : `${p.id}|${k}`)}>{f.needs.length ? f.needs.map((x) => <span key={x.file}>{t('each needs {} × {}', x.each, p.files[x.file].name)}</span>) : t('link files...')}</button>}</td>
               <td onClick={(e) => e.stopPropagation()}><Count label={t('Printed of {}', f.name)} value={f.done} min={0} save={(done) => change(p, f, { done })} />{f.now > 0 && <span className="main leaves">{f.now > 1 ? t('{} printing now', f.now) : t('printing now')}</span>}</td>
@@ -145,6 +146,6 @@ export function FitRow({ f, more, take, now }: { f: FileRow; more?: number; /** 
   const { show } = useApp();
   const each = f.need != null && about(f, grams(f.need, f.need < 10 ? 1 : 0));
   const facts = [each && more != null && more > 1 ? t('{} each', each) : each, !!f.time && about(f, span(f.time)), f.after != null && (f.level === 'fits' || f.level === 'tight' ? t('leaves {}', about(f, grams(f.after))) : f.level === 'change' && t('{} short', about(f, grams(-f.after))))].filter(Boolean).join(', ');
-  return <button type="button" className={take ? 'fit best-row' : 'fit'} title={[f.path, meaning(f)].filter(Boolean).join('\n')} onClick={() => show(f.path)}><Thumb f={f} /><span><span className="one">{more != null && more > 1 && <strong>{more} × </strong>}{f.name}</span><span className="one dim">{facts}</span></span>
+  return <button type="button" {...fileMenu(f)} className={take ? 'fit best-row' : 'fit'} title={[f.path, meaning(f)].filter(Boolean).join('\n')} onClick={() => show(f.path)}><Thumb f={f} /><span><span className="one">{more != null && more > 1 && <strong>{more} × </strong>}{f.name}</span><span className="one dim">{facts}</span></span>
     <span className="side"><span className={f.level === 'fits' ? 'ok' : toneOf(f)}>{take ? t('Print {} now', take) : tr(f.label)}</span><span className={now ? 'main' : 'dim'}>{now ? t('printing now') : f.slicing ? t('being sliced') : f.about ? t('not sliced yet') : t('sliced')}</span></span></button>;
 }

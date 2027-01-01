@@ -7,6 +7,7 @@ import { useApp } from '../ctx';
 import { grams, span, stamp } from '../format';
 import { Panel, PrinterTabs } from '../parts';
 import { PLATES, PlateWindow } from '../plate';
+import { fileMenu } from '../menu';
 import { toneOf } from '../print';
 import { about, keyOf, meaning, Preview, SlicerPanel, State, Thumb, Usual } from '../preview';
 import { branches, flatten, tree } from '../tree';
@@ -24,7 +25,7 @@ export function useKept<T>(key: string, first: T): [T, (v: T) => void] {
 }
 
 function Row({ f, guides, on, pick, fit }: { f: FileRow; guides?: ReactNode; on: boolean; pick: () => void; fit: boolean }) {
-  return <tr className={on ? 'file on' : 'file'} onClick={pick}><th scope="row" title={[f.path, f.slicer, f.printer].filter(Boolean).join('\n')}><div>{guides}<Thumb f={f} /><button type="button" className="any" data-file={keyOf(f)} aria-pressed={on} onFocus={pick}>{f.name}</button>{!fit && f.trouble && <span className={`tag ${toneOf(f)}`}>{tr(f.label)}</span>}</div></th><td className="n">{f.need == null ? '-' : about(f, grams(f.need, f.need < 10 ? 1 : 0))}</td><td className="n">{f.time ? about(f, span(f.time)) : '-'}</td><td><State f={f} /></td><td className="stamp" title={[t('Last modified: {}', stamp(f.changed)), f.added != null && t('Added: {}', stamp(f.added))].filter(Boolean).join('\n')}>{stamp(f.changed)}{f.added != null && Math.abs(f.added - f.changed) > 60_000 && <span className="dim">{t('added {}', stamp(f.added))}</span>}</td>{fit && <td className={`verdict ${toneOf(f)}`}>{tr(f.label)}{meaning(f) && <span className="dim leaves">{meaning(f)}</span>}</td>}</tr>;
+  return <tr {...fileMenu(f)} className={on ? 'file on' : 'file'} onClick={pick}><th scope="row" title={[f.path, f.slicer, f.printer].filter(Boolean).join('\n')}><div>{guides}<Thumb f={f} /><button type="button" className="any" data-file={keyOf(f)} aria-pressed={on} onFocus={pick}>{f.name}</button>{!fit && f.trouble && <span className={`tag ${toneOf(f)}`}>{tr(f.label)}</span>}</div></th><td className="n">{f.need == null ? '-' : about(f, grams(f.need, f.need < 10 ? 1 : 0))}</td><td className="n">{f.time ? about(f, span(f.time)) : '-'}</td><td><State f={f} /></td><td className="stamp" title={[t('Last modified: {}', stamp(f.changed)), f.added != null && t('Added: {}', stamp(f.added))].filter(Boolean).join('\n')}>{stamp(f.changed)}{f.added != null && Math.abs(f.added - f.changed) > 60_000 && <span className="dim">{t('added {}', stamp(f.added))}</span>}</td>{fit && <td className={`verdict ${toneOf(f)}`}>{tr(f.label)}{meaning(f) && <span className="dim leaves">{meaning(f)}</span>}</td>}</tr>;
 }
 
 export function Files() {
@@ -66,7 +67,7 @@ export function Files() {
   useEffect(() => {
     if (!aim || wish.current === aim) return;
     if (aim.project != null) { wish.current = aim; setView('projects'); setFind(''); setSetup(false); setProject(aim.project || null); return; }
-    const f = data?.files.find((x) => x.path === aim.path);
+    const f = data?.files.find((x) => x.path === aim.path && (aim.plate == null || x.plate === aim.plate));
     if (!f) return;
     wish.current = aim; if (view === 'projects') setView('folders');
     if (!rows.includes(f)) { setFind(''); setSliced(false); }

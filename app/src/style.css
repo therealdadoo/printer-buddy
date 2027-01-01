@@ -81,7 +81,7 @@ input[type=color]{width:44px;height:44px;padding:0;cursor:pointer;flex:none}
 .day{font-size:15px;margin:16px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .log>:first-child{flex:none;min-width:58px}
 .log>:nth-child(2){flex:none;width:56px}
-:root:not(:lang(en)) .log>:nth-child(2){width:80px}
+:root:not(:lang(en)) .log>:nth-child(2){width:86px}
 .dash{--film:clamp(200px,40vh,400px);--side:1fr;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .board{display:grid;gap:14px;grid-template:"now" "spool" "next" "side"/minmax(0,1fr)}
 .board.alone{grid-template:"side"/minmax(0,1fr)}
@@ -381,3 +381,9 @@ label.set.two{grid-template-columns:minmax(0,1.5fr) minmax(0,3fr)}
 .lie{display:grid;gap:6px;margin:8px 0}
 .plate .side .row .btn{width:auto;flex:1 1 auto}
 .beta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px;max-width:110ch}.beta>span{flex:1 1 320px}
+/* The menu of the right mouse button */
+.menu{position:fixed;z-index:20;min-width:220px;max-width:min(360px,calc(100vw - 8px));max-height:calc(100vh - 8px);overflow:auto;padding:5px 0;background:var(--panel);border:1px solid var(--edge);box-shadow:0 8px 24px #0008;outline:0}
+.menu .of{padding:5px 14px 7px;color:var(--dim);border-bottom:1px solid var(--line);margin-bottom:5px}
+.menu [role=group]+[role=group]{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.menu button{display:flex;justify-content:space-between;align-items:center;gap:20px;width:100%;min-height:36px;padding:6px 14px;text-align:left}
+.menu button>span{overflow-wrap:anywhere}.menu button:focus{background:var(--main);color:var(--ink);outline:0}.menu button:focus kbd{color:inherit}

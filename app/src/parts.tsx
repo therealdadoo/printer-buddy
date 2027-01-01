@@ -3,9 +3,10 @@ import type { LogLine, Printer, Spool } from './api';
 import { shelf, stateClass, useApp } from './ctx';
 import { grams, time } from './format';
 import { t, tr } from './i18n';
+import { printerMenu } from './menu';
 
-export function Panel({ title, tone = '', loud, children, style, label }: { title: string; tone?: string; loud?: boolean; children: ReactNode; style?: React.CSSProperties; label?: string }) {
-  return <section className={`p ${tone} ${loud ? 'loud' : ''}`} style={style} role={loud ? 'group' : undefined} aria-label={label ?? title}><h2>{title}</h2><div className="in">{children}</div></section>;
+export function Panel({ title, tone = '', loud, children, style, label, menu }: { title: string; tone?: string; loud?: boolean; children: ReactNode; style?: React.CSSProperties; label?: string; /** What a right click on it is about. */ menu?: object }) {
+  return <section {...menu} className={`p ${tone} ${loud ? 'loud' : ''}`} style={style} role={loud ? 'group' : undefined} aria-label={label ?? title}><h2>{title}</h2><div className="in">{children}</div></section>;
 }
 
 /** A bar of small blocks that fills its row. */
@@ -46,7 +47,7 @@ export function SpoolChoice({ except, onPick }: { except?: number | null; onPick
 export function PrinterTabs({ label, more }: { label: string; more?: (p: Printer) => ReactNode }) {
   const { snap, printer, pick } = useApp();
   if (snap.printers.length < 2) return null;
-  return <div className="row" role="group" aria-label={label}><span className="dim">{label}</span>{snap.printers.map((x) => <button type="button" key={x.id} className={x.id === printer?.id ? 'btn on' : 'btn'} aria-pressed={x.id === printer?.id} title={tr(x.state)} onClick={() => pick(x.id)}><span className={stateClass(x)} aria-hidden="true">● </span>{x.name}{more?.(x)}</button>)}</div>;
+  return <div className="row" role="group" aria-label={label}><span className="dim">{label}</span>{snap.printers.map((x) => <button type="button" key={x.id} {...printerMenu(x.id)} className={x.id === printer?.id ? 'btn on' : 'btn'} aria-pressed={x.id === printer?.id} title={tr(x.state)} onClick={() => pick(x.id)}><span className={stateClass(x)} aria-hidden="true">● </span>{x.name}{more?.(x)}</button>)}</div>;
 }
 
 /** What the printer itself says about its fault, in its own words. */

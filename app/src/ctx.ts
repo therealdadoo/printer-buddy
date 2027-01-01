@@ -21,10 +21,11 @@ export interface Ctx {
   ledger: boolean;
   setLedger: (on: boolean) => void;
   weighing: boolean;
-  setWeighing: (on: boolean) => void;
+  /** On the screen that is shown, or on another one. */
+  setWeighing: (on: boolean, where?: Screen) => void;
   /** The file that the Files page is asked to show. */
-  aim: { path?: string; /** Or a project; 0 stands for all. */ project?: number } | null;
-  show: (path: string) => void;
+  aim: { path?: string; plate?: string; /** And asks there whether to print it. */ print?: boolean; /** Or a project; 0 stands for all. */ project?: number } | null;
+  show: (path: string, more?: { plate?: string; print?: boolean }) => void;
   showProject: (id: number) => void;
   adding: boolean; report: () => void; /** Shows the copies of the data. */ backup: () => void;
   setAdding: (on: boolean) => void;

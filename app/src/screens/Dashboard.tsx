@@ -10,6 +10,7 @@ import { useKept } from './Files';
 import { about } from '../preview';
 import { advised, Best, FitRow, partOf, sum } from '../projects';
 import { useLatest } from '../rows';
+import { printerMenu, projectMenu, spoolMenu } from '../menu';
 import { t, tr } from '../i18n';
 
 export function Dashboard() {
@@ -21,7 +22,7 @@ export function Dashboard() {
         {snap.printers.map((x) => {
           const s = snap.spools.find((y) => y.id === x.spool);
           const short = x.job?.forecast && x.job.forecast.fit !== 'fits';
-          return <button type="button" key={x.id} className={x.id === p.id ? 'pc on' : 'pc'} aria-pressed={x.id === p.id} onClick={() => pick(x.id)}>
+          return <button type="button" key={x.id} {...printerMenu(x.id)} className={x.id === p.id ? 'pc on' : 'pc'} aria-pressed={x.id === p.id} onClick={() => pick(x.id)}>
             <span><strong className="one">{x.name}</strong><span className={stateClass(x)} style={{ whiteSpace: 'nowrap' }}>● {tr(x.state)}</span></span>
             <span className="dim"><span>{x.job ? `${Math.round(x.job.progress)}%, ${x.job.left_s == null ? t('time unknown') : t('{} left', span(x.job.left_s))}` : x.on ? t('no print running') : t('last known values')}</span><span className={short ? 'bad' : 'fil'}>{s ? (s.balance.left == null ? t('not weighed') : grams(s.balance.left)) : t('no spool')}</span></span>
           </button>;
@@ -103,7 +104,7 @@ function Camera({ p }: { p: Printer }) {
     loop();
     return () => { on = false; clearInterval(timer); setLive(false); setRate([0, 0]); setProblem(null); };
   }, [run, p.id]);
-  return <Panel title={t('Camera, {}', p.name)} tone="cplan">
+  return <Panel title={t('Camera, {}', p.name)} tone="cplan" menu={printerMenu(p.id)}>
     {!off && <div className="film"><canvas ref={canvas} role="img" aria-label={t('Camera view of {}', p.name)} hidden={!live} />{!live && <span className={problem ? 'warn' : 'dim'}>{(problem && tr(problem)) ?? (p.on ? t('Waiting for the camera...') : t('The picture appears when the printer is connected.'))}</span>}</div>}
     <div className={off ? 'apart' : 'apart gap'} style={{ alignItems: 'center' }}>
       <span className="dim" style={{ flex: '1 1 180px' }}>{off ? t('The camera view is off.') : live && rate[1] >= 0.5 ? rates(rate) : t('On only while you look at this page.')}</span>
@@ -122,7 +123,7 @@ const warmth = ([now, set]: Printer['nozzle']) => (now == null ? t('no data') : 
 function Now({ p }: { p: Printer }) {
   const { snap } = useApp();
   const j = p.job;
-  return <Panel title={p.name} style={{ gridArea: 'now' }}>
+  return <Panel title={p.name} style={{ gridArea: 'now' }} menu={printerMenu(p.id)}>
     <div className="apart"><span className="any"><span className={stateClass(p)}>● {tr(p.state)}</span>  {j ? j.file : p.on ? t('Waiting for a print') : tr(p.note) || t('Last known values')}</span>{j && <span>{j.layers ? t('layer {} of {}', j.layer, j.layers) : t('layer {}', j.layer)}</span>}</div>
     {j && <div style={{ display: 'flex', gap: 16, marginTop: 10, fontSize: 18 }}><div style={{ flex: 1 }} role="progressbar" aria-label={t('Progress')} aria-valuenow={Math.round(j.progress)}><Meter part={j.progress / 100} cls="ok" /></div><strong className="ok">{Math.round(j.progress)}%</strong></div>}
     <div className="grid gap" style={{ '--w': '195px' } as React.CSSProperties}>
@@ -148,7 +149,7 @@ function Loaded({ p }: { p: Printer }) {
   const stock = s && snap.stock.find((x) => x.spools.includes(s.id));
   const load = (id: number | null, name: string, from: 'now' | 'start') => act('load', { printer: p.id, spool: id, from }, id ? t('{} is now on {}', name, p.name) : t('No spool on {}', p.name)).then((r) => r !== undefined && setMode(''));
   const running = !!p.job && !!s;
-  return <Panel title={t('Loaded spool')} tone="cfil" style={{ gridArea: 'spool' }}>
+  return <Panel title={t('Loaded spool')} tone="cfil" style={{ gridArea: 'spool' }} menu={s && spoolMenu(s.id)}>
     {s && b ? <>
       <div className="any"><Swatch color={s.color} />{s.name}</div>
       {b.left == null
@@ -200,7 +201,7 @@ function Next({ p }: { p: Printer }) {
       {!why && !!v.count && <div className="fits" tabIndex={0} role="group" aria-label={t('Files that fit')}>{v.files.map((f) => <FitRow key={partOf(f)} f={f} />)}{v.count > v.files.length && <div className="dim">{t('{} more under Files, with "Best fit first".', v.count - v.files.length)}</div>}</div>}
     </> : !v.projects.length ? !!snap.folders.length && <div className="gap">{t('No project has anything left to print. Under Files > Projects you can put the files of a larger print together.')}</div>
       : <div className="fits" tabIndex={0} role="group" aria-label={t('Projects')}>{v.projects.map((x) => { const tip = why ? new Map<string, number>() : advised(x), isOpen = open[x.id] ?? v.projects.length === 1; return <section key={x.id} aria-label={x.name}>
-        <div className="head"><button type="button" className="title" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [x.id]: !isOpen })}><span className="main" aria-hidden="true">{isOpen ? '▾' : '▸'}</span><strong className="any">{x.name}</strong><span className="dim">{sum(x)}</span></button><button type="button" className="btn" aria-label={t('Open {} under Files', x.name)} title={t('Open {} under Files', x.name)} onClick={() => showProject(x.id)}>{t('Open')}</button></div>
+        <div className="head" {...projectMenu(x.id, x.name)}><button type="button" className="title" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [x.id]: !isOpen })}><span className="main" aria-hidden="true">{isOpen ? '▾' : '▸'}</span><strong className="any">{x.name}</strong><span className="dim">{sum(x)}</span></button><button type="button" className="btn" aria-label={t('Open {} under Files', x.name)} title={t('Open {} under Files', x.name)} onClick={() => showProject(x.id)}>{t('Open')}</button></div>
         <Meter part={x.done / x.count} cls="plan" />
         {isOpen && <>{!why && <Best p={x} go={(f) => show(f.path)} />}
         {/* What is printed is left out, and what fits comes first. */}

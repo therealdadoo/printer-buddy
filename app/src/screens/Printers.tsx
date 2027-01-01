@@ -7,6 +7,7 @@ import { Fault, Key, Meter, Panel } from '../parts';
 import { Pipeline } from './Pipeline';
 import { t, tr } from '../i18n';
 import { Untested } from '../beta';
+import { printerMenu } from '../menu';
 
 export function Printers() {
   const { snap, printer: p, pick, adding, setAdding } = useApp();
@@ -18,7 +19,7 @@ export function Printers() {
         {(!!snap.printers.length || !adding) && <Panel title={t('Your printers')}>
           {!!snap.printers.length && <div className="scroll"><table className="t">
             <thead><tr><th scope="col">{t('Printer')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Spool')}</th></tr></thead>
-            <tbody>{snap.printers.map((x) => <tr key={x.id} className={x.id === p?.id ? 'on' : ''}>
+            <tbody>{snap.printers.map((x) => <tr key={x.id} {...printerMenu(x.id)} className={x.id === p?.id ? 'on' : ''}>
               <th scope="row"><button type="button" aria-pressed={x.id === p?.id} onClick={() => pick(x.id)}>{x.name}</button></th>
               <td className={stateClass(x)}>● {tr(x.state)}</td><td>{spoolOf(snap.spools, x)}</td>
             </tr>)}</tbody></table></div>}
@@ -128,7 +129,7 @@ function Details({ p }: { p: Printer }) {
   const facts: [string, string][] = [[t('Model'), p.model], [t('Address'), p.host], [t('Network'), t('your home network, no cloud')], [t('Firmware'), p.firmware || t('not known yet')], [t('Last message'), p.heard ? time(p.heard) : t('none yet')]];
   const inside: [string, string, string][] = [[t('Spool'), spoolOf(snap.spools, p), ''], [t('Filament sensor'), p.filament == null ? t('no data') : p.filament ? t('filament present') : t('no filament'), p.filament === false ? 'warn' : ''], [t('Light'), p.light == null ? t('no data') : p.light ? t('on') : t('off'), p.light ? 'fil' : '']];
   const levels: [string, string, number | null, string][] = [[t('Chamber'), degrees(p.chamber), p.chamber == null ? null : p.chamber / 80, 'hot'], ...FANS.map((f, i) => [f, i] as const).filter(([, i]) => p.kind === 'cc2' || p.fans[i] != null).map(([f, i]): [string, string, number | null, string] => [f, p.fans[i] == null ? t('no data') : `${p.fans[i]}%`, p.fans[i] == null ? null : p.fans[i]! / 100, 'main'])];
-  return <Panel title={p.name} tone={p.fault ? 'cwarn' : 'cok'}>
+  return <Panel title={p.name} tone={p.fault ? 'cwarn' : 'cok'} menu={printerMenu(p.id)}>
     {p.fault && <Fault p={p} />}
     <Untested p={p} ask />
     {p.note && <div className="bad" style={{ marginBottom: 10 }}>{tr(p.note)}</div>}

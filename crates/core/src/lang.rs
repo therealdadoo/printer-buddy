@@ -1,6 +1,7 @@
 //! The user's language outside the window: notifications, the menu of the tray icon and messages of Windows.
 //! Texts are English everywhere in the core, in the database and in the log files. The dictionaries belong to the
 //! window (app/src/lang); they are read only when something is said, and not kept.
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 fn dictionary(language: &str) -> Option<BTreeMap<String, String>> {
@@ -71,6 +72,31 @@ pub fn say(language: &str, text: &str) -> String {
     dictionary(language).map_or_else(|| text.into(), |d| find(&d, text))
 }
 
+/// One line for each printer, for the tray icon: "Workshop: printing 45%, 1 h 12 min left". `snapshot` is the one that the
+/// window gets, and the numbers are written like there.
+pub fn printers(language: &str, snapshot: &Value) -> Vec<(i64, String)> {
+    let d = dictionary(language).unwrap_or_default();
+    let fill = |form: &str, values: &[String]| put(d.get(form).map_or(form, String::as_str), values);
+    let line = |p: &Value| {
+        let (name, state, job) = (p["name"].as_str()?, p["state"].as_str()?, &p["job"]);
+        let mut s = format!("{name}: ");
+        match job["progress"].as_f64().map(|v| format!("{v:.0}")) {
+            Some(part) if state == "printing" => s += &fill("printing {}%", &[part]),
+            Some(part) if state == "paused" => s += &format!("{} {part}%", fill(state, &[])),
+            // How far a print was when the connection was lost says nothing about now.
+            _ => s += &fill(state, &[]),
+        }
+        if let Some(left) = job["left_s"].as_f64() {
+            let m = (left / 60.0).round().max(0.0) as i64;
+            let (h, rest) = (m / 60, m % 60);
+            let span = if h == 0 { fill("{} min", &[m.to_string()]) } else if rest == 0 { fill("{} h", &[h.to_string()]) } else { fill("{} h {} min", &[h.to_string(), rest.to_string()]) };
+            s += &format!(", {}", fill("{} left", &[span]));
+        }
+        Some((p["id"].as_i64()?, s))
+    };
+    snapshot["printers"].as_array().into_iter().flatten().filter_map(line).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +124,22 @@ mod tests {
             }
             assert_eq!(say(l, "nothing like this exists"), "nothing like this exists");
         }
+    }
+
+    #[test]
+    fn the_tray_icon_tells_what_the_printers_do() {
+        let s = serde_json::json!({"printers": [
+            {"id": 1, "name": "Work & shop", "state": "printing", "job": {"progress": 44.6, "left_s": 4321.0}},
+            {"id": 2, "name": "B", "state": "paused", "job": {"progress": 9.0, "left_s": null}},
+            {"id": 3, "name": "C", "state": "not reachable", "job": {"progress": 6.0, "left_s": null}},
+            {"id": 4, "name": "D", "state": "printing", "job": {"progress": 100.0, "left_s": 7200.0}},
+        ]});
+        let said = |l| printers(l, &s).into_iter().map(|x| x.1).collect::<Vec<_>>();
+        assert_eq!(said("en"), ["Work & shop: printing 45%, 1 h 12 min left", "B: paused 9%", "C: not reachable", "D: printing 100%, 2 h left"]);
+        for l in ALL {
+            assert!(said(l).iter().zip(said("en")).all(|(a, b)| *a != b && !a.contains(['{', '}'])), "{l}: {:?}", said(l));
+        }
+        assert!(printers("en", &Value::Null).is_empty());
     }
 
     /// Every language has every text, with the same gaps.

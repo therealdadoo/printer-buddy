@@ -7,6 +7,8 @@
 - Much quicker with large projects. The Dashboard waited for seconds with thousands of files in projects, and the app could stand still for minutes when many prints had finished while it was closed.
 - A device in the network that pretends to be a printer, or that sends its answers very slowly, can no longer hold the app up while it sends a file or shows a camera. What such a device says about itself is cleaned.
 - Very long projects show their first 200 files; the search finds the others.
+- A right click shows Printer Buddy's own menu in place of the browser's: print, slice or find a file, weigh a spool or put it on a printer, and switch a printer's light.
+- The icon next to the clock tells what each printer does. Its menu leads to a printer or a page, and switches the start with Windows.
 
 ## 0.2.39
 

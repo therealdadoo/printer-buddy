@@ -15,6 +15,7 @@ import { report } from './report.mjs';
 import { projects } from './projects.mjs';
 import { updates } from './updates.mjs';
 import { backup } from './backup.mjs';
+import { menus } from './menus.mjs';
 
 const PARTS = {
   main: (s) => main(s),
@@ -27,6 +28,7 @@ const PARTS = {
   projects: (s) => projects(s),
   updates: (s) => updates(s),
   backup: (s) => backup(s),
+  menus: (s) => menus(s),
   german: async (s) => { await several(s, true); await speak(s, ['de', 'es'], true); },
   chinese: async (s) => { await several(s, true); await speak(s, ['zh', 'fr', 'en'], true); },
 };

@@ -282,11 +282,14 @@ export function PrintOn({ f, beat }: { f: FileRow; beat: number }) {
   </div>;
 }
 
+let answered: object | null = null;
 /** The last look before a print, and the button that starts it. */
 export function Print({ f, slicer, asked, edited }: { f: FileRow; slicer: SlicerState; asked: () => void; edited: boolean }) {
-  const { act, printer: p } = useApp();
+  const { act, printer: p, aim } = useApp();
   const [open, setOpen] = useState('');
   const key = `${f.path}|${f.plate}|${p?.id}`;
+  // Asked for in the menu of a file. Once only: this preview is made anew when another page was shown in between.
+  useEffect(() => { if (aim?.print && answered !== aim && aim.path === f.path && aim.plate === f.plate) { answered = aim; setOpen(key); setTimeout(() => document.querySelector('.view .confirm')?.scrollIntoView({ block: 'center' }), 400); } }, [aim, key]);
   if (!p) return null;
   if (p.sending) return <Sent p={p} />;
   // What is on the screen must be what is printed.

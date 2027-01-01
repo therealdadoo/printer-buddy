@@ -4,6 +4,7 @@ import { useApp } from '../ctx';
 import { grams, signed, when } from '../format';
 import { Key, Meter, Panel, Swatch, number } from '../parts';
 import { MeasureForm, EditForm, SpoolForm, WeighForm } from '../spools';
+import { spoolMenu } from '../menu';
 import { useKept } from './Files';
 import { t, tr } from '../i18n';
 
@@ -31,7 +32,7 @@ export function Spools() {
   const places = (g: Stock) => { const on = of(g).filter((x) => x.printer != null), n = g.there - on.length; return [...on.map((x) => t('on {}', snap.printers.find((p) => p.id === x.printer)?.name)), n && t('{} on the shelf', n)].filter(Boolean).join(', '); };
   const row = (x: Spool, g: Stock, inner: boolean) => {
     const b = x.balance, on = snap.printers.find((p) => p.id === x.printer);
-    return <tr key={x.id} className={x.id === s?.id ? 'on' : ''}>
+    return <tr key={x.id} {...spoolMenu(x.id)} className={x.id === s?.id ? 'on' : ''}>
       <th scope="row"><button type="button" aria-pressed={x.id === s?.id} style={inner ? { paddingLeft: 46 } : undefined} onClick={() => pickSpool(x.id)}>{!inner && <Swatch color={x.color} />}{x.name}</button></th>
       <td className={g.level === 'low' && !x.finished ? 'warn' : 'fil'} aria-hidden="true">{b.left != null && <Meter part={b.left / x.nominal} cls="" />}</td>
       <td className="n">{b.left == null ? t('unknown') : `${b.left.toFixed(0)} ± ${b.err.toFixed(0)}`}</td>

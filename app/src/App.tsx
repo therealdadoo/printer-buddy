@@ -19,6 +19,7 @@ import { Help } from './Help';
 import { ReportWindow } from './Report';
 import { UpdateWindow } from './Updates';
 import { BackupWindow } from './Backup';
+import { RightClick } from './menu';
 import { WorkStrip } from './work';
 import { LANGUAGES, language, reload, t, tr, type Language } from './i18n';
 
@@ -71,6 +72,19 @@ export function App() {
   useEffect(() => {
     if (!inApp) return;
     const un = listen('close-asked', () => setClosing(true));
+    return () => { un.then((f) => f()); };
+  }, []);
+  // What was chosen in the menu of the tray icon. The window may only have been opened for it.
+  useEffect(() => {
+    if (!inApp) return;
+    const take = () => invoke<{ screen?: Screen; printer?: number; open?: 'update' | 'report' } | null>('wanted').then((w) => {
+      if (w?.printer != null) { setAt(w.printer); setSpoolAt(null); setWeigh({}); }
+      if (w?.screen) setScreen(w.screen);
+      if (w?.open === 'update') setUpdating(true);
+      if (w?.open === 'report') setReporting(true);
+    }, () => {});
+    const un = listen('wanted', take);
+    un.then(take);
     return () => { un.then((f) => f()); };
   }, []);
 
@@ -187,8 +201,8 @@ export function App() {
 
   const live = snap.printers.filter((p) => p.on).length, due = snap.printers.reduce((n, p) => n + p.care, 0);
   const u = snap.update, news = u.new && !u.new.skipped ? t('{} is out', u.new.version) : u.from ? t('Updated') : u.problem && !updating ? t('Update failed') : '';
-  const show = (path: string) => { setAim({ path }); go('Files'); }, showProject = (project: number) => { setAim({ project }); go('Files'); };
-  const ctx: Ctx = { said: reply, snap, printer, pick, spool, pickSpool, go, act, say, ledger, setLedger, weighing: !!weigh[screen], setWeighing: (on) => setWeigh((w) => ({ ...w, [screen]: on })), aim, show, showProject, adding, setAdding, report: () => setReporting(true), backup: () => setBacking(true) };
+  const show: Ctx['show'] = (path, more) => { setAim({ path, ...more }); go('Files'); }, showProject = (project: number) => { setAim({ project }); go('Files'); };
+  const ctx: Ctx = { said: reply, snap, printer, pick, spool, pickSpool, go, act, say, ledger, setLedger, weighing: !!weigh[screen], setWeighing: (on, where = screen) => setWeigh((w) => ({ ...w, [where]: on })), aim, show, showProject, adding, setAdding, report: () => setReporting(true), backup: () => setBacking(true) };
   return <Context.Provider value={ctx}>
     <div className="tm">
       <header className="top">
@@ -217,6 +231,11 @@ export function App() {
         </Panel>}
         {SCREENS.map((s) => { const Body = PAGES[s] as ComponentType; return <Page key={s} on={s === screen} ctx={ctx}>{s === 'Logs' ? <PAGES.Logs box={findBox} find={find} setFind={setFind} /> : <Body />}</Page>; })}
       </main>
+      <RightClick screen={screen} more={[
+        [{ text: t('Weigh in'), run: startWeigh, k: 'w' }, { text: t('Add a printer'), run: () => { go('Printers'); setAdding(true); }, k: 'a' }],
+        [{ text: t('Colours'), run: () => setThemes(true), k: 'c' }, { text: t('Copies of your data'), run: () => setBacking(true) }, { text: t('Versions of this app'), run: () => setUpdating(true) }],
+        [{ text: t('Report a problem'), run: () => setReporting(true) }, { text: t('Help'), run: () => setHelp(true), k: '?' }],
+      ]} />
       {backing && <BackupWindow leave={() => setBacking(false)} />}
       {updating && <UpdateWindow leave={() => setUpdating(false)} />}
       {reporting && <ReportWindow leave={() => setReporting(false)} />}

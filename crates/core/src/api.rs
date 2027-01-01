@@ -18,7 +18,7 @@ use std::time::Duration;
 const SETTINGS: [&str; 11] = ["updates", "low", "language", "notify", "fw_check", "camera", "slice_close", "theme", "custom", "on_close", "warned_reel"];
 
 /// Questions that change nothing.
-const READS: [&str; 38] = ["backup_list", "backup_folder", "backup_seen", "feedback_page", "update_look", "update_seen", "update_notes", "update_page", "update_install", "fitting", "report", "report_page", "trace", "plate_look", "plate_sides", "plate_open", "snapshot", "language", "files", "history", "temperatures", "events", "picture", "preview", "tune", "options", "presets", "layers", "layer", "layers_close", "filaments", "machines", "targets", "print_check", "care", "ledger", "search", "log_folder"];
+const READS: [&str; 39] = ["file_place", "backup_list", "backup_folder", "backup_seen", "feedback_page", "update_look", "update_seen", "update_notes", "update_page", "update_install", "fitting", "report", "report_page", "trace", "plate_look", "plate_sides", "plate_open", "snapshot", "language", "files", "history", "temperatures", "events", "picture", "preview", "tune", "options", "presets", "layers", "layer", "layers_close", "filaments", "machines", "targets", "print_check", "care", "ledger", "search", "log_folder"];
 
 fn text(a: &Value, k: &str) -> Res<String> {
     let s = a[k].as_str().unwrap_or("").trim();
@@ -344,6 +344,12 @@ impl App {
             "plate_open" => return self.plate_open(a),
             "plate_save" => return self.plate_save(a),
             "plate_remove" => return self.plate_remove(a),
+            "file_place" => {
+                // Only what is in the user's folders is shown in Explorer.
+                let path = a["path"].as_str().unwrap_or("").to_string();
+                let place = self.engine().files.iter().any(|f| f.path == path).then(|| std::path::PathBuf::from(&path)).ok_or("This file is no longer in your folders.")?;
+                return if place.is_file() { Ok(json!(path)) } else { Err("This file cannot be found. Is the drive connected?".into()) };
+            }
             "open_slicer" => return self.open_in_slicer(a),
             "use_original" => return self.use_original(a["printer"].as_i64(), &text(a, "path")?),
             "print_check" => return self.print_check(a),
