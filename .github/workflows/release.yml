@@ -61,11 +61,57 @@ jobs:
           npm ci --ignore-scripts
           export RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=cargo --remap-path-prefix=$GITHUB_WORKSPACE=."
           npx tauri build --target x86_64-pc-windows-gnu -- --locked
-      - name: Sign it, and make the list that the app reads
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: built-windows
+          path: target/x86_64-pc-windows-gnu/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 3
+  linux:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the packages
+        run: |
+          rustup toolchain install "$RUST" --profile minimal
+          (cd app && npm ci --ignore-scripts)
+          sh tools/linux.sh
+      - name: Put them in one folder
+        run: |
+          mkdir built
+          cd target/x86_64-unknown-linux-gnu/release/bundle
+          mv deb/*.deb rpm/*.rpm appimage/*.AppImage "$GITHUB_WORKSPACE/built"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: built-linux
+          path: built/
+          if-no-files-found: error
+          retention-days: 3
+  sign:
+    # The only job that sees the key. It runs none of the many packages that a build needs, besides Tauri's own tool.
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: built-*
+          path: built
+          merge-multiple: true
+      - run: npm ci --ignore-scripts
+        working-directory: app
+      - name: Sign everything, and make the list that the app reads
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}
-        run: python3 tools/release.py pack target/x86_64-pc-windows-gnu/release/bundle/nsis/*_"${TAG#v}"_x64-setup.exe
+        run: python3 tools/release.py pack built/*
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release
@@ -73,7 +119,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   opens:
-    needs: windows
+    needs: [windows, sign]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -89,8 +135,36 @@ jobs:
         env:
           TAG: ${{ needs.windows.outputs.tag }}
         run: ./tools/opens.ps1 (Get-Item release/*.exe).FullName $env:TAG.Substring(1)
+  opens-linux:
+    needs: [windows, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release
+          path: release
+      - name: Does the app open, installed and as an AppImage?
+        env:
+          TAG: ${{ needs.windows.outputs.tag }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb dbus-x11 xdotool > /dev/null
+          sh tools/opens.sh release/*.AppImage "${TAG#v}"
+          sh tools/opens.sh release/*.deb "${TAG#v}"
+      - name: Also on the oldest system that it is made for?
+        env:
+          TAG: ${{ needs.windows.outputs.tag }}
+        run: |
+          docker run --rm -v "$PWD:/here" -w /here -e DEBIAN_FRONTEND=noninteractive ubuntu:22.04 sh -euc "
+            apt-get update -q
+            apt-get install -qy xvfb dbus-x11 xdotool procps > /dev/null
+            sh tools/opens.sh release/*.deb '${TAG#v}'"
   draft:
-    needs: [windows, opens]
+    needs: [windows, opens, opens-linux]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -105,4 +179,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.windows.outputs.tag }}
-        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Printer Buddy ${TAG#v}" --notes-file release/notes.md release/*.exe release/*.sig release/latest.json
+        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Printer Buddy ${TAG#v}" --notes-file release/notes.md release/*.exe release/*.deb release/*.rpm release/*.AppImage release/*.sig release/latest.json

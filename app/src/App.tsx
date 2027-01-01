@@ -217,7 +217,7 @@ export function App() {
       <main>
         {broken && <Panel title={t('The counting part does not answer')} tone="cbad" loud><div className="any">{tr(broken)}</div></Panel>}
         {closing && <Panel title={t('Close the window?')} tone="cwarn" loud>
-          <div>{t('The app counts filament only while it runs. It can stay in the notification area next to the clock.')}</div>
+          <div>{t('The app counts filament only while it runs. It can go on without its window: start it again, or click its icon next to the clock, to see it.')}</div>
           <div className="row gap"><button type="button" className="go" autoFocus onClick={async () => { setClosing(false); await act('set', { key: 'on_close', value: 'hide' }); await invoke('hide'); }}>{t('Keep counting in the background')}</button><button type="button" className="btn" onClick={() => invoke('quit')}>{t('Quit')}</button><button type="button" className="btn" onClick={() => setClosing(false)}>{t('Cancel')}</button></div>
         </Panel>}
         {talks && <Panel title={t('Language')}>

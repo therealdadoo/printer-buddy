@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! The window around the core: tray icon, start with Windows, folder picker.
+//! The window around the core: tray icon, start with the computer, folder picker.
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod updates;
 
 use buddy_core::app::{App, Ports};
@@ -76,7 +76,7 @@ fn menu(app: &AppHandle, printers: &[(i64, String)]) -> tauri::Result<Menu<tauri
         all.push(Box::new(item(&format!("page {page}"), page)?));
     }
     all.push(Box::new(line()?));
-    all.push(Box::new(CheckMenuItem::with_id(app, "autostart", said(app, "Start with Windows"), true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?));
+    all.push(Box::new(CheckMenuItem::with_id(app, "autostart", said(app, "Start with the computer"), true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?));
     all.push(Box::new(item("update", "Versions of this app")?));
     all.push(Box::new(item("report", "Report a problem")?));
     all.push(Box::new(line()?));
@@ -173,7 +173,7 @@ fn bring_back(app: AppHandle, core: State<Core>, file: &str) -> Result<(), Strin
 fn save_report(app: AppHandle, name: &str, text: &str) -> Result<Option<String>, String> {
     let Some(at) = app.dialog().file().set_file_name(name).add_filter("Text", &["txt"]).blocking_save_file() else { return Ok(None) };
     let at = at.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&at, text.replace('\n', "\r\n")).map_err(|e| format!("The file could not be saved: {e}"))?;
+    std::fs::write(&at, if cfg!(windows) { text.replace('\n', "\r\n") } else { text.into() }).map_err(|e| format!("The file could not be saved: {e}"))?;
     let _ = app.opener().reveal_item_in_dir(&at);
     Ok(Some(at.display().to_string()))
 }
@@ -233,7 +233,8 @@ fn show(app: &AppHandle) {
         .min_inner_size(420.0, 420.0)
         .build();
     if let Err(e) = made {
-        fail(app, &format!("The window could not be opened: {e}\n\nPrinter Buddy needs Microsoft Edge WebView2, which is part of Windows 11."));
+        let needs = if cfg!(windows) { "Microsoft Edge WebView2, which is part of Windows 11" } else { "WebKitGTK 4.1, which your distribution calls libwebkit2gtk-4.1 or webkit2gtk4.1" };
+        fail(app, &format!("The window could not be opened: {e}\n\nPrinter Buddy needs {needs}."));
     }
 }
 
@@ -273,7 +274,7 @@ fn main() {
             let h = app.handle().clone();
             let usual = Ports::default();
             let ports = Ports { mqtt: port("PRINTER_BUDDY_MQTT", usual.mqtt), http: port("PRINTER_BUDDY_HTTP", usual.http), camera: port("PRINTER_BUDDY_CAMERA", usual.camera), discovery: port("PRINTER_BUDDY_DISCOVERY", usual.discovery) };
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             let updated;
             let core = data_dir(&h).and_then(|d| App::start(&d, ports).map_err(|e| format!("{e}\n\nThe data folder is {}", d.display())));
@@ -284,8 +285,9 @@ fn main() {
                         let _ = h.notification().builder().title("Printer Buddy").body(text).show();
                     }));
                     updated = c.after_update() || c.restored();
-                    #[cfg(windows)]
-                    if let Some((address, key)) = buddy_core::updates::address() {
+                    // Only what came as a package on Linux can be exchanged for a newer one.
+                    #[cfg(any(windows, target_os = "linux"))]
+                    if let Some((address, key)) = buddy_core::updates::address().filter(|_| cfg!(windows) || tauri::utils::platform::bundle_type().is_some()) {
                         c.follow_updates(Box::new(updates::Page { app: app.handle().clone(), core: c.clone(), address, key, found: Default::default() }), std::time::Duration::from_secs(20));
                     }
                     app.manage::<Core>(c)
@@ -299,12 +301,16 @@ fn main() {
             let menu = menu(app.handle(), &printers(app.handle()))?;
             let mut tray = TrayIconBuilder::with_id("main").tooltip("Printer Buddy").menu(&menu).show_menu_on_left_click(false);
             // Drawn for each size, because a smaller copy of a pixel picture is blurred.
-            let size = app.primary_monitor().ok().flatten().map_or(16.0, |m| m.scale_factor() * 16.0);
+            let size = if cfg!(windows) { app.primary_monitor().ok().flatten().map_or(16.0, |m| m.scale_factor() * 16.0) } else { 24.0 };
             let small = [(17.0, tauri::include_image!("icons/tray-16.png")), (21.0, tauri::include_image!("icons/tray-20.png")), (25.0, tauri::include_image!("icons/tray-24.png"))];
             if let Some(i) = small.into_iter().find(|s| size < s.0).map(|s| s.1).or_else(|| app.default_window_icon().cloned()) {
                 tray = tray.icon(i);
             }
-            tray.on_menu_event(|app, e| match e.id().as_ref() {
+            // Some desktops list such icons by this name.
+            if cfg!(target_os = "linux") {
+                tray = tray.title("Printer Buddy");
+            }
+            let tray = tray.on_menu_event(|app, e| match e.id().as_ref() {
                 "open" => show(app),
                 "quit" => app.exit(0),
                 "update" | "report" => want(app, json!({"open": e.id().as_ref()})),
@@ -312,9 +318,9 @@ fn main() {
                     let a = app.autolaunch();
                     let on = a.is_enabled().unwrap_or(false);
                     if let Err(e) = if on { a.disable() } else { a.enable() } {
-                        buddy_core::trace::note("app", &format!("start with Windows: {e}"));
+                        buddy_core::trace::note("app", &format!("start with the computer: {e}"));
                     }
-                    // The tick follows what Windows really does.
+                    // The tick follows what the system really does.
                     renew(app);
                 }
                 id => match id.split_once(' ') {
@@ -334,7 +340,21 @@ fn main() {
                     _ => {}
                 }
             })
-            .build(app)?;
+            .build(app);
+            match tray {
+                Ok(_) => {}
+                // A desktop without a place for such icons. The app works without one, and a second start opens its window.
+                Err(e) if !cfg!(windows) => buddy_core::trace::note("app", &format!("no tray icon: {e}")),
+                Err(e) => return Err(e.into()),
+            }
+            // Only Windows tells when the mouse comes to the icon.
+            if !cfg!(windows) {
+                let app = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(10));
+                    tell_tray(&app);
+                });
+            }
             // After an update the window comes back, even if Windows had started the app without one.
             if updated || !std::env::args().any(|a| a == HIDDEN) {
                 show(app.handle());

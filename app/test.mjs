@@ -271,6 +271,8 @@ const { frame, moodOf, STILL } = await import('./src/buddy.ts');
   // The other slicer, with its own settings.
   await click('Settings'); await click('Orca Slicer', { exact: true }); await page.locator('option', { hasText: 'As chosen in Orca Slicer' }).first().waitFor({ state: 'attached' }); await page.locator('.setup').getByText('Elegoo PETG @CC2').waitFor(); await shot('9-orca');
   await click('Bambu Studio', { exact: true }); await page.locator('option', { hasText: 'As chosen in Bambu Studio' }).first().waitFor({ state: 'attached' }); await page.locator('.setup').getByText('Elegoo PLA Silk @CC2').waitFor(); await shot('9-bambu');
+  await click('Cura', { exact: true }); await page.locator('option', { hasText: 'As chosen in Cura' }).first().waitFor({ state: 'attached' }); await page.locator('.setup').getByText('Generic PLA').waitFor(); await shot('9-cura');
+  await click('Test it with a small cube'); await see('It works: 3.0 g and 10 min for a 40 mm cube');
   // And one of another family.
   await click('PrusaSlicer', { exact: true }); await page.locator('option', { hasText: 'As chosen in PrusaSlicer' }).first().waitFor({ state: 'attached' }); await page.locator('.setup').getByText('Sample PETG').waitFor(); await shot('9-prusa');
   await click('Test it with a small cube'); await see('It works: 33.6 g and 2 h 5 min for a 40 mm cube'); await click('← Back to your files');

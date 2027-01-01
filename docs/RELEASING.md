@@ -2,7 +2,7 @@
 
 How it works: the app reads one small file, `latest.json`, from the newest release on GitHub: at the start, and once a
 day. If that names a newer version, the app says so, and installs it when the user clicks the button. It only starts an
-installer that was signed with the project's own key for exactly that version. While `publish.json` is empty, the app
+installer, or takes over a package, that was signed with the project's own key for exactly that version. While `publish.json` is empty, the app
 contacts nobody.
 
 ## Once, before the first public version
@@ -34,14 +34,20 @@ Copies made before step 2 have no address. Their users install the first public 
    and a test with harmful input?
 4. Run the tests, then `python3 tools/release.py check`, and commit.
 5. Push the commit to `main`. On GitHub, open Actions > Release > "Run workflow", and choose `main`. (Or push a tag:
-   `git tag v0.3.0`.) `.github/workflows/release.yml` builds, signs and checks the installer, opens the installed app on a
-   clean Windows, and makes a **draft** on the page of releases. GitHub makes the tag when the draft is published.
-6. Load the installer from the draft and try it. Then press "Publish release". From then on the app finds it.
+   `git tag v0.3.0`.) `.github/workflows/release.yml` builds, signs and checks the installer for Windows and the packages for
+   Linux, opens the installed app on clean systems (Windows, and two versions of Ubuntu), and makes a **draft** on the page of releases. GitHub makes the tag when the draft is published.
+6. Load the installer and a package from the draft and try them. Then press "Publish release". From then on the app finds it.
    Leave "Set as a pre-release" off, also for a beta: the app does not see pre-releases.
 
-Without GitHub's build machine: build the installer as in the README, set `TAURI_SIGNING_PRIVATE_KEY_PATH` and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, run `python3 tools/release.py pack <installer>`, and add the files of the folder
+Without GitHub's build machine: build the installer as in DEVELOPING.md and the packages with `sh tools/linux.sh`, set `TAURI_SIGNING_PRIVATE_KEY_PATH` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, run `python3 tools/release.py pack <installer> <deb> <rpm> <AppImage>`, and add the files of the folder
 `release` to a new release named `v0.3.0`.
+
+## Linux
+
+The app that was installed from a package fetches the next package of the same kind, and the system asks for the password of an
+administrator before it is installed. An AppImage replaces its own file, so it must be in a folder that the user can write to.
+The container in `tools/linux.sh` decides how old a system may be. Take the next Ubuntu LTS there when this one gets no more repairs.
 
 ## If a version is bad
 

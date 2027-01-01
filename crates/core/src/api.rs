@@ -34,7 +34,7 @@ pub(crate) struct Preset { pub(crate) name: String, family: String, tune: Tune }
 
 /// ELEGOO Slicer, Orca Slicer and Bambu Studio share their settings.
 fn family(m: Make) -> &'static str {
-    if m == Make::Prusa { "prusa" } else { "orca" }
+    match m { Make::Prusa => "prusa", Make::Cura => "cura", _ => "orca" }
 }
 
 impl Engine {
@@ -599,10 +599,10 @@ impl App {
                 } else {
                     let p = a["path"].as_str().unwrap_or("").trim().trim_matches('"').to_string();
                     if !std::path::Path::new(&p).is_file() {
-                        return Err("There is no program at that place. Give the full path of elegoo-slicer.exe, orca-slicer.exe, bambu-studio.exe or prusa-slicer.exe.".into());
+                        return Err("There is no program at that place. Give the full path of the slicer's program, with its file name.".into());
                     }
                     // This program will be started, so nothing else can be put here.
-                    let make = Make::of(&p).ok_or("Choose elegoo-slicer.exe, orca-slicer.exe, bambu-studio.exe or prusa-slicer.exe.")?;
+                    let make = Make::of(&p).ok_or("Choose the program of ELEGOO Slicer, Orca Slicer, Bambu Studio, PrusaSlicer or Cura.")?;
                     led.set(&make.setting("slicer"), &p)?;
                     led.set_for("slicer make", &target, make.id())?;
                 }
@@ -1031,7 +1031,7 @@ impl Engine {
             // The slicer's own numbers where there are any, else the estimate from the shape.
             let known = match (info, facts) {
                 // Some slicers count filament that the start of the print feeds without saying so in the file.
-                (Some(i), _) => Some((i.grams().unwrap_or(0.0).max(i.slicer_g.unwrap_or(0.0)), i.time_s.map(|s| s as f64), i.material.clone(), None)),
+                (Some(i), _) => Some((i.grams_at(density).max(i.slicer_g.unwrap_or(0.0)), i.time_s.map(|s| s as f64), i.material.clone(), None)),
                 (None, Some(x)) if f.problem.as_deref() == Some(files::UNSLICED) => match (x.sliced, x.cm3) {
                     (Some((g, s)), _) => Some((g, Some(s), x.material.clone(), None)),
                     (None, Some(v)) => Some((v * scale.powi(3) * density, x.time_s.map(|t| t * scale.powi(3)), x.material.clone(), Some(if x.fill.is_some_and(|f| f.supports) { 0.25 } else { 0.12 }))),

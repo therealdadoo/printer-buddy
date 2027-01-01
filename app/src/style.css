@@ -41,6 +41,7 @@ main{flex:1;padding:14px 16px 18px;display:flex;flex-direction:column;gap:14px}
 button:disabled{color:var(--dim);border:1px dashed var(--edge);background:none;cursor:default;font-weight:400}
 .box{display:block;background:var(--bg);border:1px solid var(--edge);min-height:44px;padding:0 12px;font-size:16px;width:100%}
 select.box option{background:var(--bg);color:var(--text)}
+.gtk select.box{appearance:none;padding-right:36px;background:linear-gradient(45deg,transparent 50%,var(--text) 50%) right 17px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--text) 50%) right 11px center/6px 6px no-repeat,var(--bg)}
 .dim{color:var(--dim)}.main{color:var(--main)}.fil{color:var(--fil)}.hot{color:var(--hot)}.bed{color:var(--bed)}.plan{color:var(--plan)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 .pc{border:1px solid var(--line);background:var(--panel);padding:10px 14px 12px;min-height:44px}
 .pc:hover{background:var(--raise)}

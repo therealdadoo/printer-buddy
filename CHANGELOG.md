@@ -5,7 +5,10 @@
 ## Next
 
 - Bambu Studio can be used for exact numbers, like the other slicers: with the printer, print settings, filament and plate that are chosen in it. Choose it under Files > Settings. Tested with version 2.5 on Linux, not yet on Windows.
+- Printer Buddy runs on Linux: as a package for Debian, Ubuntu and Fedora, and as an AppImage for others.
+- Cura can be used for exact numbers, with the printer, profile, material and changed settings that are chosen in it. 94 of its settings can be changed for one file, and projects that were saved in Cura bring their own. Scripts of Cura's menu "Post Processing" are not run. Tested with version 5.14 on Linux, not yet on Windows.
 - Files that Bambu Studio has sliced show the printer, nozzle, plate and temperatures they were made for, and the name of the slicer.
+- Sliced files that do not say what their filament weighs, as Cura writes them, show the grams that follow from its length. They showed 0.0 g.
 
 ## 0.2.40
 

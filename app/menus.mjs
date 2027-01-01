@@ -8,6 +8,9 @@ export async function menus(s) {
   const { page, data, shot, see, click, reply, flaws, spill, url } = s;
   const call = async (name, args = {}) => { const r = await fetch(`${url}/call`, { method: 'POST', body: JSON.stringify({ name, args }) }), v = await r.json(); return r.ok ? v : Promise.reject(Error(v)); };
   await several(s, true);
+  // The app needs a moment to find the slicer's settings for a new printer.
+  while (!(await call('snapshot')).slicers.some((x) => x.for.includes('Workshop'))) await page.waitForTimeout(100);
+  await page.waitForTimeout(1500);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const menu = page.getByRole('menu'), entries = () => menu.getByRole('menuitem').evaluateAll((l) => l.map((x) => x.querySelector('span').textContent)), pick = (name) => menu.getByRole('menuitem', { name, exact: true }).click();
   const gone = () => menu.waitFor({ state: 'detached' });

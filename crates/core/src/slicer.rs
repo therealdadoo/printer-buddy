@@ -2,7 +2,7 @@
 //! file at a time, on one processor core and behind all other programs. It gets copies of the settings
 //! that are chosen in it, and a folder of its own, so it cannot change anything of the user's.
 use crate::model::MAX_SETTINGS;
-use crate::{options, prusa};
+use crate::{cura, options, prusa};
 use buddy_recorder::bgcode;
 use buddy_recorder::gcode::{self, next_line, GcodeInfo};
 use serde::{Deserialize, Serialize};
@@ -20,22 +20,22 @@ const PATIENCE: Duration = Duration::from_secs(15 * 60);
 /// More than any normal print needs, and little enough for a computer with 8 GB.
 const MAX_MEMORY: u64 = 3 << 30;
 
-/// The slicers that can be run. All but PrusaSlicer are of one family, and take the same settings and commands.
-/// What is different for PrusaSlicer is in `prusa.rs`.
+/// The slicers that can be run. All but PrusaSlicer and Cura are of one family, and take the same settings and
+/// commands. What is different for those two is in `prusa.rs` and `cura.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Make { Elegoo, Orca, Prusa, Bambu }
+pub enum Make { Elegoo, Orca, Prusa, Bambu, Cura }
 
 impl Make {
     /// The first one found counts, unless the user chooses. A new one goes to the end, so that nobody's changes.
-    pub const ALL: [Make; 4] = [Make::Elegoo, Make::Orca, Make::Prusa, Make::Bambu];
+    pub const ALL: [Make; 5] = [Make::Elegoo, Make::Orca, Make::Prusa, Make::Bambu, Make::Cura];
 
     pub fn name(self) -> &'static str {
-        match self { Make::Elegoo => "ELEGOO Slicer", Make::Orca => "Orca Slicer", Make::Prusa => "PrusaSlicer", Make::Bambu => "Bambu Studio" }
+        match self { Make::Elegoo => "ELEGOO Slicer", Make::Orca => "Orca Slicer", Make::Prusa => "PrusaSlicer", Make::Bambu => "Bambu Studio", Make::Cura => "Cura" }
     }
 
     pub fn id(self) -> &'static str {
-        match self { Make::Elegoo => "elegoo", Make::Orca => "orca", Make::Prusa => "prusa", Make::Bambu => "bambu" }
+        match self { Make::Elegoo => "elegoo", Make::Orca => "orca", Make::Prusa => "prusa", Make::Bambu => "bambu", Make::Cura => "cura" }
     }
 
     pub fn read(id: &str) -> Option<Make> {
@@ -44,7 +44,7 @@ impl Make {
 
     /// The folder with its settings is called so, and the file with its notes.
     fn folder(self) -> &'static str {
-        match self { Make::Elegoo => "ElegooSlicer", Make::Orca => "OrcaSlicer", Make::Prusa => "PrusaSlicer", Make::Bambu => "BambuStudio" }
+        match self { Make::Elegoo => "ElegooSlicer", Make::Orca => "OrcaSlicer", Make::Prusa => "PrusaSlicer", Make::Bambu => "BambuStudio", Make::Cura => "cura" }
     }
 
     /// The folder of its program and its entry in Windows are called so.
@@ -58,12 +58,12 @@ impl Make {
     }
 
     fn program(self) -> &'static str {
-        match self { Make::Elegoo => "elegoo-slicer", Make::Orca => "orca-slicer", Make::Prusa => "prusa-slicer", Make::Bambu => "bambu-studio" }
+        match self { Make::Elegoo => "elegoo-slicer", Make::Orca => "orca-slicer", Make::Prusa => "prusa-slicer", Make::Bambu => "bambu-studio", Make::Cura => "ultimaker-cura" }
     }
 
     /// What was last used with each printer is noted there. Bambu Studio keeps only what is chosen now.
     fn list(self) -> &'static str {
-        match self { Make::Elegoo => "elegoo_presets", Make::Orca => "orca_presets", Make::Prusa | Make::Bambu => "" }
+        match self { Make::Elegoo => "elegoo_presets", Make::Orca => "orca_presets", _ => "" }
     }
 
     /// Which slicer is a program, by its file name?
@@ -71,7 +71,43 @@ impl Make {
         let file = path.rsplit(['/', '\\']).next()?.to_ascii_lowercase();
         // PrusaSlicer comes with a second program that writes to a console.
         let file = file.replace("-console", "");
-        Make::ALL.into_iter().find(|m| file == format!("{}.exe", m.program()) || !cfg!(windows) && file == m.program())
+        Make::ALL.into_iter().find(|m| file == format!("{}.exe", m.program()) || !cfg!(windows) && (file == m.program() || m.packed().contains(&file.as_str()) || file.ends_with(".appimage") && m.calls(&file)))
+    }
+
+    /// The names of its package for Flatpak, by which it is also started.
+    fn packed(self) -> &'static [&'static str] {
+        match self {
+            Make::Orca => &["com.orcaslicer.orcaslicer", "io.github.softfever.orcaslicer"],
+            Make::Prusa => &["com.prusa3d.prusaslicer"],
+            Make::Bambu => &["com.bambulab.bambustudio"],
+            // The engine of Cura cannot be reached inside of one.
+            Make::Elegoo | Make::Cura => &[],
+        }
+    }
+
+    /// Whether a file such as `OrcaSlicer_Linux_AppImage_V2.4.2.AppImage` is this program.
+    fn calls(self, file: &str) -> bool {
+        let bare: String = file.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect();
+        bare.starts_with(&self.folder().to_lowercase()) || self == Make::Cura && bare.starts_with("ultimakercura")
+    }
+
+    /// Where such programs are on Linux: programs with their own folder, AppImages, which people keep in
+    /// many places, and Flatpaks. The newest AppImage comes first.
+    fn around(self) -> Vec<PathBuf> {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let paths: Vec<PathBuf> = std::env::var_os("PATH").iter().flat_map(std::env::split_paths).collect();
+        let mut all: Vec<PathBuf> = paths.iter().map(|p| p.join(self.program())).filter_map(|p| fs::canonicalize(p).ok()).collect();
+        let dirs = ["Applications", "AppImages", ".local/bin", "bin", "Downloads", "Desktop", ""].iter().map(|d| home.join(d)).chain([PathBuf::from("/opt")]);
+        let mut images: Vec<(Option<Vec<u32>>, PathBuf)> = dirs.chain(paths).flat_map(|d| fs::read_dir(d).into_iter().flatten().flatten()).filter_map(|x| {
+            let name = x.file_name().to_str()?.to_lowercase();
+            (name.ends_with(".appimage") && self.calls(&name) && runs(&x.path())).then(|| (cura::version(&name), x.path()))
+        }).collect();
+        images.sort_by(|a, b| b.cmp(a));
+        all.extend(images.into_iter().map(|x| x.1));
+        for d in [home.join(".local/share/flatpak/exports/bin"), PathBuf::from("/var/lib/flatpak/exports/bin")] {
+            all.extend(fs::read_dir(d).into_iter().flatten().flatten().map(|x| x.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| self.packed().contains(&n.to_lowercase().as_str()))));
+        }
+        all
     }
 
     /// The name of a setting of the app that each slicer has for itself.
@@ -79,31 +115,46 @@ impl Make {
         match self { Make::Elegoo => name.into(), _ => format!("{name} {}", self.id()) }
     }
 
+    /// A Flatpak has a folder of its own for its settings.
+    fn data_of(self, exe: &Path) -> Option<PathBuf> {
+        let id = exe.file_name()?.to_str()?;
+        let own = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".var/app").join(id).join("config").join(self.folder());
+        if !cfg!(windows) && self.packed().contains(&id.to_lowercase().as_str()) && own.is_dir() { Some(own) } else { self.data() }
+    }
+
     fn data(self) -> Option<PathBuf> {
-        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER_DATA", Make::Orca => "PRINTER_BUDDY_ORCA_DATA", Make::Prusa => "PRINTER_BUDDY_PRUSA_DATA", Make::Bambu => "PRINTER_BUDDY_BAMBU_DATA" };
-        let usual = || Some(if cfg!(windows) { PathBuf::from(std::env::var_os("APPDATA")?) } else { PathBuf::from(std::env::var_os("HOME")?).join(".config") }.join(self.folder()));
+        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER_DATA", Make::Orca => "PRINTER_BUDDY_ORCA_DATA", Make::Prusa => "PRINTER_BUDDY_PRUSA_DATA", Make::Bambu => "PRINTER_BUDDY_BAMBU_DATA", Make::Cura => "PRINTER_BUDDY_CURA_DATA" };
+        let usual = || Some(if cfg!(windows) { PathBuf::from(std::env::var_os("APPDATA")?) } else { PathBuf::from(std::env::var_os("HOME")?).join(if self == Make::Cura { ".local/share" } else { ".config" }) }.join(self.folder()));
         std::env::var_os(test).map(PathBuf::from).or_else(usual)
     }
 
     /// Finds the program. `given` is a path that the user gave.
     fn find(self, given: Option<&str>) -> Option<Slicer> {
-        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER", Make::Orca => "PRINTER_BUDDY_ORCA", Make::Prusa => "PRINTER_BUDDY_PRUSA", Make::Bambu => "PRINTER_BUDDY_BAMBU" };
+        let test = match self { Make::Elegoo => "PRINTER_BUDDY_SLICER", Make::Orca => "PRINTER_BUDDY_ORCA", Make::Prusa => "PRINTER_BUDDY_PRUSA", Make::Bambu => "PRINTER_BUDDY_BAMBU", Make::Cura => "PRINTER_BUDDY_CURA" };
         let given = given.filter(|c| Make::of(c) == Some(self)).map(PathBuf::from); // it will be started, so nothing else
         let env = std::env::var_os(test).map(PathBuf::from);
         let places: Vec<PathBuf> = if cfg!(windows) {
-            ["ProgramW6432", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(std::env::var_os).map(|p| {
-                let p = PathBuf::from(p);
-                if self == Make::Prusa { p.join("Prusa3D") } else { p }.join(self.place()).join(format!("{}.exe", self.program()))
-            }).collect()
-        } else {
-            std::env::var_os("PATH").iter().flat_map(std::env::split_paths).map(|p| p.join(self.program())).collect()
-        };
-        let exe = given.into_iter().chain(env).chain(run::installed(self.place())).chain(places).find(|p| p.is_file())?;
+            let roots: Vec<PathBuf> = ["ProgramW6432", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect();
+            if self == Make::Cura { cura::installed(&roots) } else {
+                roots.into_iter().map(|p| if self == Make::Prusa { p.join("Prusa3D") } else { p }.join(self.place()).join(format!("{}.exe", self.program()))).collect()
+            }
+        } else { self.around() };
+        let whole = |p: &PathBuf| p.is_file() && (self != Make::Cura || cura::is_whole(p));
+        let exe = given.into_iter().chain(env).chain(run::installed(self.place())).chain(places).find(whole)?;
         // The program with a window says nothing about what went wrong.
         let console = exe.with_file_name("prusa-slicer-console.exe");
         let exe = if self == Make::Prusa && console.is_file() { console } else { exe };
-        Some(Slicer { make: self, exe, data: self.data()? })
+        let data = self.data_of(&exe)?;
+        Some(Slicer { make: self, exe, data })
     }
+}
+
+/// A downloaded file has to be allowed to run first. The user does that, not the app.
+fn runs(p: &Path) -> bool {
+    #[cfg(unix)]
+    return std::os::unix::fs::PermissionsExt::mode(&match fs::metadata(p) { Ok(m) if m.is_file() => m.permissions(), _ => return false }) & 0o111 != 0;
+    #[cfg(not(unix))]
+    p.is_file()
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -122,8 +173,13 @@ impl Slicer {
 
     /// The one to use: what the user chose, or else the first that was ever opened.
     pub fn pick(all: &[Slicer], choice: Option<Make>) -> Option<Slicer> {
-        let one = all.iter().find(|s| Some(s.make) == choice).or_else(|| all.iter().find(|s| s.notes_file().is_file())).or(all.first());
+        let one = all.iter().find(|s| Some(s.make) == choice).or_else(|| all.iter().find(|s| s.used())).or(all.first());
         one.cloned()
+    }
+
+    /// Whether it was ever opened, so that it has settings.
+    fn used(&self) -> bool {
+        if self.make == Make::Cura { cura::used(&self.data) } else { self.notes_file().is_file() }
     }
 
     pub(crate) fn notes_file(&self) -> PathBuf {
@@ -299,6 +355,9 @@ fn family(s: &Slicer, user: &str, machine: &str) -> (Vec<String>, Option<PathBuf
 /// All filaments that the slicer has for the printer of a profile: the user's own, those of the
 /// printer's maker, and those from the library for any printer.
 pub fn filaments(s: &Slicer, p: &Profile) -> Vec<Filament> {
+    if s.make == Make::Cura {
+        return cura::filaments(s, p);
+    }
     if s.make == Make::Prusa {
         return prusa::filaments(s, p);
     }
@@ -367,6 +426,9 @@ pub fn with_filament(s: &Slicer, p: Profile, name: &str) -> Result<Profile, Stri
     if p.names()[2] == name {
         return Ok(p);
     }
+    if s.make == Make::Cura {
+        return cura::with_filament(s, &p, name);
+    }
     let filament = filament(s, &p, name)?;
     let key = key([&p.machine, &p.process, &filament]);
     Ok(Profile { filament, key, ..p })
@@ -389,6 +451,9 @@ pub fn profile(s: &Slicer, models: &[String]) -> Result<Profile, String> {
 
 /// The names of the printers that are set up in the slicer, with the user's own.
 pub fn machines(s: &Slicer) -> Vec<String> {
+    if s.make == Make::Cura {
+        return cura::machines(s);
+    }
     if s.make == Make::Prusa {
         return prusa::machines(s);
     }
@@ -432,6 +497,9 @@ fn bambu(conf: &Value, machine: &Map<String, Value>, vendor: Option<&Path>) -> V
 /// Like `profile`, but also with a printer that the user named. Tells as well whether the settings are
 /// for one of the `models`; if not, they are what is chosen in the slicer, for another printer.
 pub fn choose(s: &Slicer, models: &[String], machine: Option<&str>) -> Result<(Profile, bool), String> {
+    if s.make == Make::Cura {
+        return cura::choose(s, models, machine);
+    }
     if s.make == Make::Prusa {
         return prusa::choose(s, models, machine);
     }
@@ -730,6 +798,9 @@ pub fn usual(s: &Slicer, p: &Profile, file: &Path, name: Option<&str>) -> Result
 }
 
 fn usual_in(s: &Slicer, p: &Profile, file: &Path, name: Option<&str>) -> Result<Usual, String> {
+    if s.make == Make::Cura {
+        return cura::usual(s, p, file, name);
+    }
     let other = name.map(|n| filament(s, p, n)).transpose()?;
     if s.make == Make::Prusa {
         return Ok(prusa::usual(p, &prusa::settle(p, prusa_project(file), other.as_ref())));
@@ -778,6 +849,10 @@ const FIRST_BED: [&str; 6] = ["cool_plate_temp_initial_layer", "eng_plate_temp_i
 /// Every setting that the slicer knows, with what it holds when nothing is said about it. The slicer
 /// writes them down without slicing anything, in less than a second.
 pub fn known(s: &Slicer, p: &Profile, work: &Path, stop: &dyn Fn() -> bool) -> Result<Map<String, Value>, String> {
+    if s.make == Make::Cura {
+        // The app works out every value of Cura itself.
+        return Ok(Map::new());
+    }
     let _ = fs::remove_dir_all(work);
     fs::create_dir_all(work).map_err(|x| x.to_string())?;
     let r = known_in(s, p, work, stop);
@@ -786,7 +861,7 @@ pub fn known(s: &Slicer, p: &Profile, work: &Path, stop: &dyn Fn() -> bool) -> R
 }
 
 fn known_in(s: &Slicer, p: &Profile, work: &Path, stop: &dyn Fn() -> bool) -> Result<Map<String, Value>, String> {
-    let mut c = Command::new(&s.exe);
+    let mut c = program(&s.exe);
     apart(s, &mut c, work);
     let to = work.join("all");
     if s.make == Make::Prusa {
@@ -813,6 +888,9 @@ fn known_in(s: &Slicer, p: &Profile, work: &Path, stop: &dyn Fn() -> bool) -> Re
 /// The settings that can be changed for a file, as they are with the main ones of `tune`.
 pub fn options(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, known: &Map<String, Value>) -> Result<Vec<options::Opt>, String> {
     let main = Tune { more: BTreeMap::new(), ..tune.clone() };
+    if s.make == Make::Cura {
+        return cura::options(s, p, file, &main);
+    }
     let other = main.filament.as_deref().map(|n| filament(s, p, n)).transpose()?;
     if s.make == Make::Prusa {
         let mut all = prusa::settle(p, prusa_project(file), other.as_ref()).all;
@@ -965,7 +1043,7 @@ fn disarm(p: &Profile, from: &Path, to: &Path) -> Result<bool, String> {
     Ok(armed.get())
 }
 
-fn all_of(f: impl Read) -> Result<String, String> {
+pub(crate) fn all_of(f: impl Read) -> Result<String, String> {
     let mut b = Vec::new();
     f.take(MAX_SETTINGS + 1).read_to_end(&mut b).map_err(|x| x.to_string())?;
     if b.len() as u64 > MAX_SETTINGS { Err("the settings in it are too large".into()) } else { Ok(String::from_utf8_lossy(&b).into_owned()) }
@@ -1186,11 +1264,28 @@ fn tail(log: &Path) -> String {
     lines[lines.len().saturating_sub(25)..].iter().map(|l| format!("\n{}", l.chars().take(300).collect::<String>())).collect()
 }
 
+/// A program of the user's, to be started. When this app runs from an AppImage, the variables that lead to the libraries
+/// in there are not handed on: another program would take the wrong ones.
+pub(crate) fn program(exe: &Path) -> Command {
+    let mut c = Command::new(exe);
+    if let Some(inside) = std::env::var("APPDIR").ok().filter(|d| !cfg!(windows) && d.len() > 1) {
+        for (k, v) in std::env::vars_os() {
+            let Some(v) = v.to_str().filter(|v| v.contains(&inside)) else { continue };
+            let rest: Vec<&str> = v.split(':').filter(|p| !p.is_empty() && !p.contains(&inside)).collect();
+            if rest.is_empty() { c.env_remove(k) } else { c.env(k, rest.join(":")) };
+        }
+        for k in ["APPDIR", "APPIMAGE", "ARGV0", "OWD", "GDK_BACKEND", "GTK_THEME"] {
+            c.env_remove(k);
+        }
+    }
+    c
+}
+
 /// Opens the slicer's window with a file.
 pub fn launch(s: &Slicer, file: &Path) -> Result<(), String> {
     let window = s.exe.with_file_name("prusa-slicer.exe");
     let exe = if s.make == Make::Prusa && window.is_file() { &window } else { &s.exe };
-    let mut c = Command::new(exe);
+    let mut c = program(exe);
     if let Some(d) = exe.parent() {
         c.current_dir(d);
     }
@@ -1200,6 +1295,9 @@ pub fn launch(s: &Slicer, file: &Path) -> Result<(), String> {
 
 /// A project for the printer of the profile.
 pub fn is_own(p: &Profile, file: &Path) -> bool {
+    if !p.machine["piles"].is_null() {
+        return cura::is_own(p, file);
+    }
     prusa_project(file).is_some_and(|v| prusa::is_for(p, &v)) || is_3mf(file) && project(file).is_some_and(|v| !v["printer_model"].is_null() && v["printer_model"] == p.machine["printer_model"])
 }
 
@@ -1240,6 +1338,9 @@ fn retune(make: Make, all: &mut Value, tune: &Tune, exchanged: bool) -> Vec<&'st
 
 /// Writes a project that holds the file and the settings it is sliced with, for the slicer's window.
 pub fn project_for(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, work: &Path, to: &Path, stop: &dyn Fn() -> bool) -> Result<(), String> {
+    if s.make == Make::Cura {
+        return Err("Cura takes no settings from another program.".into());
+    }
     let _ = fs::remove_dir_all(work);
     fs::create_dir_all(work).map_err(|x| x.to_string())?;
     let r = project_in(s, p, file, tune, work, stop).and_then(|new| {
@@ -1315,6 +1416,10 @@ fn slice_in(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, work: &Path, stop
     let safe = work.join("safe.3mf");
     let disarmed = is_3mf(file) && disarm(p, file, &safe)?;
     let file = if is_3mf(file) { &safe } else { file };
+    if s.make == Make::Cura {
+        let sized = resized(file, tune, work)?;
+        return cura_in(s, p, sized.as_deref().unwrap_or(file), tune, work, stop).map(|r| Sliced { disarmed: disarmed || r.disarmed, ..r });
+    }
     let sized = fitted(p, file, tune, work)?;
     let file = sized.as_deref().unwrap_or(file);
     let other = tune.filament.as_deref().map(|n| self::filament(s, p, n)).transpose()?;
@@ -1450,6 +1555,9 @@ impl Progress {
 }
 
 fn percent(line: &str) -> Option<f64> {
+    if let Some(v) = cura::percent(line) {
+        return Some(v);
+    }
     let v = match line.split_once("percent=") {
         Some((_, r)) => r.split(',').next()?,
         None => line.split_once(" => ")?.0,
@@ -1496,7 +1604,7 @@ fn prusa_in(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, filament: Option<
     let ini = work.join("settings.ini");
     fs::write(&ini, prusa::lines(&plan.all, "")).map_err(|x| x.to_string())?;
     let to = out.join(if export { PROJECT } else { "plate.gcode" });
-    let mut c = Command::new(&s.exe);
+    let mut c = program(&s.exe);
     c.arg("--datadir").arg(work.join("data")).arg("--load").arg(&ini).arg(if export { "--export-3mf" } else { "--export-gcode" });
     if plan.own || crate::layout::made_for(source).is_some() {
         c.arg("--dont-arrange");
@@ -1517,6 +1625,29 @@ fn prusa_in(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, filament: Option<
     let done = work.join("project.3mf");
     set(&to, &done)?;
     Ok((plan, done, ran))
+}
+
+/// Runs Cura's engine.
+fn cura_in(s: &Slicer, p: &Profile, file: &Path, tune: &Tune, work: &Path, stop: &dyn Fn() -> bool) -> Result<Sliced, String> {
+    if plates(file) > 1 {
+        return Err("This project has more than one plate, and Cura knows only one.".into());
+    }
+    let (mut c, extra) = cura::prepare(s, p, file, tune, work)?;
+    let (took_s, peak_mb, code) = logged(s, &mut c, work, stop)?;
+    let mut r = harvest(s, work, took_s, peak_mb, code, false)?;
+    let (info, to) = (&mut r.info, work.join("out").join("plate.gcode"));
+    if cura::unfinished(&to) {
+        return Err("This version of Cura is too old for the app: its engine leaves parts of the start code open. Install the newest one.".into());
+    }
+    (info.density, info.diameter) = (info.density.or(extra.density), info.diameter.or(extra.diameter));
+    info.material = info.material.take().or(extra.material);
+    info.nozzle = info.nozzle.or(extra.nozzle);
+    (r.own, r.disarmed) = (extra.own, extra.left_out);
+    if !p.machine["piles"][0]["scripts"].is_null() {
+        // Cura's own scripts, such as a pause, would be missing in it. Only the numbers count.
+        let _ = fs::remove_file(to);
+    }
+    Ok(r)
 }
 
 /// Runs the program with everything that it prints in a file.
@@ -1542,7 +1673,7 @@ fn apart(s: &Slicer, c: &mut Command, work: &Path) {
 fn run_it(s: &Slicer, p: &Profile, (process, filament): (&Value, &Value), file: &Path, work: &Path, stop: &dyn Fn() -> bool, own: bool, export: bool) -> Result<(f64, Option<u64>, i32), String> {
     let out = work.join("out");
     fs::create_dir_all(&out).map_err(|x| x.to_string())?;
-    let mut c = Command::new(&s.exe);
+    let mut c = program(&s.exe);
     apart(s, &mut c, work);
     c.args(if export { ["--export-3mf", PROJECT] } else { ["--slice", "0"] }).arg("--allow-newer-file");
     // Its log then tells how far it is. That takes no time that could be measured.
@@ -1583,7 +1714,7 @@ fn harvest(s: &Slicer, work: &Path, took_s: f64, peak_mb: Option<u64>, code: i32
         return Err(match failed {
             Some(why) => format!("{}: {}", s.make.name(), why.chars().take(200).collect::<String>()),
             // The reason is only in what it prints; on Windows it writes no result.json.
-            None => match last_words(&log) {
+            None => match if s.make == Make::Cura { cura::reason(&String::from_utf8_lossy(&fs::read(&log).unwrap_or_default())) } else { last_words(&log) } {
                 Some(why) => format!("{} did not slice this file (code {code}): {why}", s.make.name()),
                 None => format!("{} did not slice this file and gave no reason (code {code}).", s.make.name()),
             },
@@ -1689,12 +1820,70 @@ mod run {
 #[cfg(not(windows))]
 mod run {
     use super::*;
+    use std::os::unix::process::CommandExt;
+
     pub fn installed(_entry: &str) -> Option<PathBuf> {
         None
     }
+
+    /// The last of the cores that this app may use.
+    #[cfg(target_os = "linux")]
+    fn last_core() -> Option<libc::cpu_set_t> {
+        unsafe {
+            let (mut all, mut one): (libc::cpu_set_t, libc::cpu_set_t) = (std::mem::zeroed(), std::mem::zeroed());
+            let size = std::mem::size_of::<libc::cpu_set_t>();
+            (libc::sched_getaffinity(0, size, &mut all) == 0).then_some(())?;
+            libc::CPU_SET((0..libc::CPU_SETSIZE as usize).rev().find(|i| libc::CPU_ISSET(*i, &all))?, &mut one);
+            Some(one)
+        }
+    }
+
+    /// Memory in bytes of a program and of all that it has started: what it has now, and the most that each has had.
+    fn used(id: u32, depth: usize) -> (u64, u64) {
+        let text = fs::read_to_string(format!("/proc/{id}/status")).unwrap_or_default();
+        let kb = |k: &str| text.lines().find_map(|l| l.strip_prefix(k)?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
+        let mut sum = ((kb("VmRSS:") + kb("VmSwap:")) << 10, kb("VmHWM:") << 10);
+        if depth > 0 {
+            for thread in fs::read_dir(format!("/proc/{id}/task")).into_iter().flatten().flatten() {
+                for child in fs::read_to_string(thread.path().join("children")).unwrap_or_default().split_whitespace().filter_map(|n| n.parse().ok()) {
+                    let more = used(child, depth - 1);
+                    sum = (sum.0 + more.0, sum.1 + more.1);
+                }
+            }
+        }
+        sum
+    }
+
     pub fn quietly(name: &str, c: &mut Command, stop: &dyn Fn() -> bool) -> Result<(Option<u64>, i32), String> {
+        // A group of its own, so that everything that it starts ends with it.
+        c.process_group(0);
+        #[cfg(target_os = "linux")]
+        {
+            let (core, me) = (last_core(), std::process::id() as libc::pid_t);
+            // Between fork and exec: only calls into the system, nothing that needs memory or a lock.
+            unsafe {
+                c.pre_exec(move || {
+                    libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+                    if let Some(core) = &core {
+                        libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), core);
+                    }
+                    // It ends when the app ends, also when that is not by choice.
+                    libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
+                    if libc::getppid() != me { libc::_exit(1) }
+                    Ok(())
+                });
+            }
+        }
         let mut child = c.spawn().map_err(|x| format!("{name} did not start: {x}"))?;
-        wait(name, &mut child, stop, &mut || false).map(|code| (None, code))
+        let (id, mut peak) = (child.id(), 0);
+        let code = wait(name, &mut child, stop, &mut || {
+            let (now, most) = used(id, 8);
+            peak = peak.max(now).max(most);
+            now > MAX_MEMORY
+        });
+        // Also what it left behind.
+        unsafe { libc::kill(-(id as libc::pid_t), libc::SIGKILL) };
+        Ok(((peak > 0).then_some(peak >> 20), code?))
     }
 }
 
@@ -1716,3 +1905,37 @@ fn wait(name: &str, child: &mut std::process::Child, stop: &dyn Fn() -> bool, fu
 
 /// Said when the app closes in the middle; it is not a fault of the file.
 pub const STOPPED: &str = "Stopped";
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    fn shell(text: &str) -> Command {
+        let mut c = Command::new("sh");
+        c.args(["-c", text]);
+        c
+    }
+
+    #[test]
+    fn a_slicer_is_kept_within_its_limits() {
+        let d = tempfile::tempdir().unwrap();
+        let note = |name: &str| fs::read_to_string(d.path().join(name)).unwrap();
+        // One core, a low priority, and the code at the end is passed on.
+        let c = &mut shell("nproc > cores; nice > nice; exit 7");
+        assert_eq!(run::quietly("It", c.current_dir(&d), &|| false).unwrap().1, 7);
+        assert_eq!((note("cores").trim(), note("nice").trim()), ("1", "10"));
+        // What it started ends with it, also in the background and when it is stopped.
+        for (text, stop) in [("sleep 60 & echo $! > child", false), ("sleep 60 & echo $! > child; wait", true)] {
+            let _ = fs::remove_file(d.path().join("child"));
+            let done = run::quietly("It", shell(text).current_dir(&d), &|| stop && fs::read_to_string(d.path().join("child")).is_ok_and(|t| t.ends_with('\n')));
+            assert_eq!(done.is_err(), stop);
+            std::thread::sleep(Duration::from_millis(200));
+            let state = fs::read_to_string(format!("/proc/{}/stat", note("child").trim())).unwrap_or_default();
+            assert!(state.is_empty() || state.contains(") Z "), "{state}");
+        }
+        // The memory of a program that it starts counts too.
+        let big = "sh -c 'tail -c 300M /dev/zero | tail -n 1 > /dev/null'; true";
+        let peak = run::quietly("It", &mut shell(big), &|| false).unwrap().0.unwrap();
+        assert!(peak > 200, "{peak} MB");
+    }
+}

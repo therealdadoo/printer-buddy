@@ -717,9 +717,13 @@ pub fn resize(file: &Path, percent: f64, degrees: f64, to: &Path) -> Result<(), 
         let [x, y, z] = p.map(f64::from);
         [((x * c - y * s) * k) as f32, ((x * s + y * c) * k) as f32, (z * k) as f32]
     };
+    save(to, || m.parts.iter().flat_map(|p| &p.tris).map(|t| t.map(turn)))
+}
+
+/// Writes triangles as STL.
+pub fn save<I: Iterator<Item = Tri>>(to: &Path, all: impl Fn() -> I) -> Result<(), String> {
     let e = |x: std::io::Error| x.to_string();
     let mut out = std::io::BufWriter::new(File::create(to).map_err(e)?);
-    let all = || m.parts.iter().flat_map(|p| &p.tris).map(|t| t.map(turn));
     let n = all().count();
     // The slicer takes a small binary file for text.
     if n < 5000 {

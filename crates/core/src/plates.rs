@@ -72,7 +72,7 @@ fn file_name(name: &str) -> Res<String> {
     let stem = n.split('.').next().unwrap_or(n).trim_end().to_ascii_uppercase();
     let device = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str()) || stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.ends_with(|c: char| c.is_ascii_digit());
     if device || n.chars().any(|c| c.is_control() || "<>:\"/\\|?*".contains(c)) {
-        return Err("Windows does not allow this name. Leave out < > : \" / \\ | ? and *.".into());
+        return Err("This name cannot be used. Leave out < > : \" / \\ | ? and *.".into());
     }
     Ok(n.into())
 }

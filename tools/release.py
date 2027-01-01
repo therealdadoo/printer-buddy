@@ -2,7 +2,8 @@
 
   python3 tools/release.py version 0.3.0     writes the version into every file that names it
   python3 tools/release.py check [v0.3.0]    is everything ready for that version?
-  python3 tools/release.py pack SETUP.exe    signs the installer and makes the files for the page on GitHub
+  python3 tools/release.py pack FILES...     signs the installer for Windows and the packages for Linux, and makes the
+                                             files for the page on GitHub
 
 `pack` needs the private key in TAURI_SIGNING_PRIVATE_KEY (or TAURI_SIGNING_PRIVATE_KEY_PATH) and its password in
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD. The key is never written anywhere and must never be in the repository.
@@ -19,6 +20,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "release"
 FILES = ["app/package.json", "app/package-lock.json", "app/src-tauri/tauri.conf.json", "app/src-tauri/Cargo.toml", "crates/core/Cargo.toml"]
+# What the app is published as: the end of a built file, its name on GitHub, and what the app on that system looks for.
+KINDS = {
+    "-setup.exe": ("Printer-Buddy_{}_x64-setup.exe", ["windows-x86_64"]),
+    ".deb": ("Printer-Buddy_{}_amd64.deb", ["linux-x86_64-deb"]),
+    ".rpm": ("Printer-Buddy_{}_x86_64.rpm", ["linux-x86_64-rpm"]),
+    ".AppImage": ("Printer-Buddy_{}_x86_64.AppImage", ["linux-x86_64-appimage"]),
+}
 VERSION = re.compile(r'(?m)^(\s*"version": "|version = ")(\d+\.\d+\.\d+)(")')
 REPOSITORY = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+")
 
@@ -72,29 +80,39 @@ def check(tag=None):
     return version, home
 
 
-def pack(setup):
+def pack(files):
     version, home = check()
-    setup = Path(setup).resolve()
-    if version not in setup.name:
-        sys.exit(f"{setup.name} is not version {version}")
+    found = {}
+    for file in map(Path, files):
+        kind = next((k for k in KINDS if file.name.endswith(k)), None)
+        if not kind or kind in found or version not in file.name:
+            sys.exit(f"{file.name} is not a file for version {version}, or there are two of its kind")
+        found[kind] = file.resolve()
+    if lacks := KINDS.keys() - found.keys():
+        # Who has the app from such a package would never hear of this version.
+        sys.exit(f"There is no file that ends with {' or '.join(sorted(lacks))}")
     if OUT.exists() and any(OUT.iterdir()):
         sys.exit("The folder release is not empty. Move its files away first.")
     OUT.mkdir(exist_ok=True)
-    # GitHub changes spaces in names, and the address below must be right.
-    name = f"Printer-Buddy_{version}_x64-setup.exe"
-    shutil.copyfile(setup, OUT / name)
     tauri = ROOT / "app/node_modules/@tauri-apps/cli/tauri.js"
-    done = subprocess.run(["node", tauri, "signer", "sign", "--app-version", version, OUT / name], cwd=ROOT / "app", capture_output=True, text=True)
-    sig = OUT / f"{name}.sig"
-    if done.returncode or not sig.exists():
-        # Not its whole output: nothing about the key belongs in a log.
-        sys.exit("The installer could not be signed. Are the key and its password set?")
+    platforms = {}
+    for kind, file in found.items():
+        # GitHub changes spaces in names, and the address below must be right.
+        name = KINDS[kind][0].format(version)
+        shutil.copyfile(file, OUT / name)
+        done = subprocess.run(["node", tauri, "signer", "sign", "--app-version", version, OUT / name], cwd=ROOT / "app", capture_output=True, text=True)
+        sig = OUT / f"{name}.sig"
+        if done.returncode or not sig.exists():
+            # Not its whole output: nothing about the key belongs in a log.
+            sys.exit(f"{name} could not be signed. Are the key and its password set?")
+        for platform in KINDS[kind][1]:
+            platforms[platform] = {"signature": sig.read_text().strip(), "url": f"{home['repository']}/releases/download/v{version}/{name}"}
     text = notes(version)
     (OUT / "latest.json").write_text(json.dumps({
         "version": version,
         "notes": text,
         "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "platforms": {"windows-x86_64": {"signature": sig.read_text().strip(), "url": f"{home['repository']}/releases/download/v{version}/{name}"}},
+        "platforms": platforms,
     }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT / "notes.md").write_text(text + "\n", encoding="utf-8")
     # The key is for the signature only: what is built and started from here on does not get to see it.
@@ -109,5 +127,5 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["version", v]: set_version(v)
         case ["check", *tag] if len(tag) < 2: check(*tag)
-        case ["pack", setup]: pack(setup)
+        case ["pack", *files] if files: pack(files)
         case _: sys.exit(__doc__)

@@ -47,3 +47,32 @@ jobs:
           node tree.test.mjs
       - name: Core and printers
         run: cargo test --locked -p buddy-core -p buddy-recorder
+  linux:
+    # The packages for Linux, as a release builds them: does the app install and open?
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUST: "1.100.1" # as in release.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          rustup toolchain install "$RUST" --profile minimal
+          (cd app && npm ci --ignore-scripts)
+          sh tools/linux.sh
+      - name: Open
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb dbus-x11 xdotool > /dev/null
+          V=$(python3 -c 'import json; print(json.load(open("app/package.json"))["version"])')
+          cd target/x86_64-unknown-linux-gnu/release/bundle
+          sh "$GITHUB_WORKSPACE/tools/opens.sh" appimage/*.AppImage "$V"
+          sh "$GITHUB_WORKSPACE/tools/opens.sh" deb/*.deb "$V"
+      - name: Limits for the slicer, and the system's keyring
+        run: |
+          sudo apt-get install -qy gnome-keyring > /dev/null
+          cargo "+$RUST" test --locked -p buddy-core --lib --no-run
+          dbus-run-session -- sh -c 'printf "x\n" | gnome-keyring-daemon --unlock --components=secrets > /dev/null; BUDDY_REAL_KEYRING=1 cargo "+$RUST" test --locked -p buddy-core --lib -- a_code_is_kept limits'

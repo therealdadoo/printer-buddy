@@ -63,7 +63,7 @@ export async function plates(s) {
   // It needs a name, and is not lost by accident.
   assert.ok(await button('Save', { exact: true }).isDisabled());
   await page.keyboard.press('Escape'); await win.getByText('The plate is not saved.').waitFor(); await button('Stay here').click();
-  await field('Name of the plate').fill('a/b'); await button('Save', { exact: true }).click(); await win.getByRole('status').getByText('Windows does not allow this name').waitFor();
+  await field('Name of the plate').fill('a/b'); await button('Save', { exact: true }).click(); await win.getByRole('status').getByText('This name cannot be used').waitFor();
   await field('Name of the plate').fill('Clips and hook'); await button('Save and slice').click(); await win.waitFor({ state: 'detached' });
   // Then it is a file like the others: sliced, with its layers, and ready to print.
   await page.getByRole('heading', { name: 'Clips and hook.3mf' }).waitFor(); await see('Parts on this plate: 5'); await page.locator('.view').getByRole('button', { name: 'Print on Workshop...' }).waitFor({ timeout: 20000 });

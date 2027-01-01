@@ -15,6 +15,10 @@ mod prusalink;
 #[allow(dead_code, deprecated)]
 #[path = "../../recorder/tests/sim/bambu.rs"]
 mod bambu;
+#[cfg(unix)]
+#[allow(dead_code)]
+#[path = "../tests/cura_stand_in/mod.rs"]
+mod cura_stand_in;
 
 use buddy_core::app::{App, Ports};
 use serde_json::{json, Value};
@@ -104,6 +108,10 @@ fn main() {
     let port: u16 = arg("--port").and_then(|s| s.parse().ok()).unwrap_or(4650);
     let prints = dir.join("prints");
     std::fs::create_dir_all(prints.join("toys")).unwrap();
+    #[cfg(unix)]
+    if let Some(at) = arg("--cura") {
+        cura_stand_in::chosen(&cura_stand_in::small(at.as_ref()).data, "", "normal");
+    }
     let main = sliced(1000, LAYERS, "PLA", "2h 0m");
     let old = std::time::SystemTime::now() - Duration::from_secs(60);
     for (n, body) in [

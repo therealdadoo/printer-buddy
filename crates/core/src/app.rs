@@ -245,7 +245,7 @@ impl App {
             let mut en = self.engine();
             en.bench.end("", r.is_ok());
             en.bench.test = Some((target, match r {
-                Ok(r) => json!({"grams": r.info.slicer_g.or(r.info.grams()), "time": r.info.time_s, "took": r.took_s, "peak": r.peak_mb}),
+                Ok(r) => json!({"grams": r.info.slicer_g.unwrap_or_else(|| r.info.grams_at(1.24)), "time": r.info.time_s, "took": r.took_s, "peak": r.peak_mb}),
                 Err(why) => json!({"problem": why}),
             }));
             return true;

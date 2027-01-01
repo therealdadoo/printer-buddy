@@ -60,7 +60,17 @@ fn stays(path: &str) -> bool {
     unsafe { GetDriveTypeW(root.as_ptr()) == FIXED }
 }
 
-#[cfg(not(windows))]
+/// On Linux, a watched folder can be ejected. Only what other computers or programs provide may change without a word.
+#[cfg(target_os = "linux")]
+fn stays(path: &str) -> bool {
+    // NFS, SMB, CIFS, SMB2, FUSE (also sshfs and the network folders of the desktop), 9P (also the drives of Windows in WSL), Ceph, AFS.
+    const AFAR: [u32; 8] = [0x6969, 0x517B, 0xFF53_4D42, 0xFE53_4D42, 0x6573_5546, 0x0102_1997, 0x00C3_6400, 0x5346_414F];
+    let Ok(c) = std::ffi::CString::new(path) else { return false };
+    let mut s: libc::statfs = unsafe { std::mem::zeroed() };
+    unsafe { libc::statfs(c.as_ptr(), &mut s) == 0 && !AFAR.contains(&(s.f_type as u32)) }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn stays(_: &str) -> bool {
     true
 }

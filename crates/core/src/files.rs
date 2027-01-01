@@ -175,7 +175,7 @@ impl Ledger {
     pub fn add_folder(&self, path: &str, deep: bool) -> Res<()> {
         let p = Path::new(path.trim().trim_matches('"'));
         if !p.is_absolute() {
-            return Err("Give the full folder path, such as D:\\Prints.".into());
+            return Err(format!("Give the full folder path, such as {}.", if cfg!(windows) { "D:\\Prints" } else { "/home/me/Prints" }));
         }
         if !p.is_dir() {
             return Err("That folder cannot be found.".into());
@@ -241,7 +241,7 @@ pub fn scan(folder: &Folder, known: &[PrintFile], now: Ms) -> Result<(Vec<PrintF
     let mut paths = Vec::new();
     walk(Path::new(&folder.path), folder.deep, 0, &mut paths).map_err(|x| match x.kind() {
         std::io::ErrorKind::NotFound => "The folder cannot be found. Is the drive connected?".to_string(),
-        std::io::ErrorKind::PermissionDenied => "Windows does not allow the app to read this folder.".to_string(),
+        std::io::ErrorKind::PermissionDenied => "This computer does not allow the app to read this folder.".to_string(),
         _ => x.to_string(),
     })?;
     paths.sort_by(|a, b| a.0.cmp(&b.0));

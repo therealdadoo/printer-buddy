@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useLatest } from '../rows';
 import { partOf, Projects } from '../projects';
 import { invoke } from '@tauri-apps/api/core';
-import { inApp, type FileRow, type Fill, type Project, type SlicerState } from '../api';
+import { inApp, like, type FileRow, type Fill, type Project, type SlicerState } from '../api';
 import { useApp } from '../ctx';
 import { grams, span, stamp } from '../format';
 import { Panel, PrinterTabs } from '../parts';
@@ -144,7 +144,7 @@ function Folders() {
     {snap.folders.map((f) => <div key={f.id} className="row" style={{ justifyContent: 'space-between', padding: '4px 0' }}><span className="any" style={{ flex: '1 1 300px' }}>{f.path}<span className={f.problem ? 'bad' : 'dim'} style={{ display: 'block' }}>{f.problem ? tr(f.problem) : f.deep ? t('{} print files, with subfolders', f.files) : t('{} print files', f.files)}</span></span><button type="button" className="btn" onClick={() => act('remove_folder', { folder: f.id }, t('Folder removed from the app. Its files were not touched.'))} aria-label={t('Remove {}', f.path)}>{t('Remove')}</button></div>)}
     <form className="row gap" onSubmit={(e) => { e.preventDefault(); add(path); }}>
       {inApp && <button type="button" className="go" onClick={browse}>{t('Choose a folder')}</button>}
-      <input className="box" style={{ flex: '1 1 260px', width: 'auto' }} aria-label={t('Folder path')} value={path} onChange={(e) => setPath(e.target.value)} placeholder={inApp ? t('or type a path, such as D:\\Prints') : 'D:\\Prints'} />
+      <input className="box" style={{ flex: '1 1 260px', width: 'auto' }} aria-label={t('Folder path')} value={path} onChange={(e) => setPath(e.target.value)} placeholder={inApp ? t('or type a path, such as {}', like('D:\\Prints', '/home/me/Prints')) : like('D:\\Prints', '/home/me/Prints')} />
       <button type="submit" className="btn" disabled={!path.trim()}>{t('Add')}</button>
       <button type="button" className={deep ? 'btn on' : 'btn'} aria-pressed={deep} onClick={() => setDeep(!deep)}>{deep ? t('With subfolders') : t('Without subfolders')}</button>
       {!!snap.folders.length && <button type="button" className="btn" onClick={() => act('rescan', {}, t('Reading the folders again'))}>{t('Read again')}</button>}

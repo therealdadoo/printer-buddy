@@ -10,10 +10,11 @@ pub struct Row {
     group: &'static str,
     orca: &'static str,
     prusa: &'static str,
+    cura: &'static str,
     label: &'static str,
     kind: &'static str,
-    /// The choices of ELEGOO Slicer and Orca Slicer, those of PrusaSlicer, and those of Bambu Studio.
-    lists: [&'static str; 3],
+    /// The choices of ELEGOO Slicer and Orca Slicer, those of PrusaSlicer, of Bambu Studio and of Cura.
+    lists: [&'static str; 4],
 }
 
 /// A setting as the window shows it.
@@ -41,21 +42,21 @@ static ROWS: LazyLock<Vec<Row>> = LazyLock::new(|| {
     let (mut rows, mut group, mut sets) = (Vec::new(), "", Vec::new());
     let each = |t: &'static str| {
         let mut all = t.split(" / ");
-        let orca = all.next().unwrap_or("");
-        [orca, all.next().unwrap_or(orca), all.next().unwrap_or(orca)]
+        let orca = t.split(" / ").next().unwrap_or("");
+        [orca; 4].map(|usual| all.next().unwrap_or(usual))
     };
     for l in include_str!("options.txt").lines().filter(|l| !l.starts_with('#')) {
         if let Some(g) = l.strip_prefix("== ") {
             group = g;
         } else if let Some((name, list)) = l.strip_prefix(": ").and_then(|l| l.split_once(" = ")) {
             sets.push((name, each(list)));
-        } else if let [orca, prusa, label, kind] = l.split('|').map(str::trim).collect::<Vec<_>>()[..] {
+        } else if let [orca, prusa, cura, label, kind] = l.split('|').map(str::trim).collect::<Vec<_>>()[..] {
             let lists = match kind.strip_prefix('@') {
-                Some(name) => sets.iter().find(|s| s.0 == name).map_or([""; 3], |s| s.1),
+                Some(name) => sets.iter().find(|s| s.0 == name).map_or([""; 4], |s| s.1),
                 None if kind.contains('=') => each(kind),
-                None => [""; 3],
+                None => [""; 4],
             };
-            rows.push(Row { group, orca, prusa, label, kind: if lists[0].is_empty() { kind } else { "" }, lists });
+            rows.push(Row { group, orca, prusa, cura, label, kind: if lists[0].is_empty() { kind } else { "" }, lists });
         }
     }
     rows
@@ -63,7 +64,7 @@ static ROWS: LazyLock<Vec<Row>> = LazyLock::new(|| {
 
 impl Row {
     fn key(&self, make: Make) -> &'static str {
-        if make == Make::Prusa { self.prusa } else { self.orca }
+        match make { Make::Prusa => self.prusa, Make::Cura => self.cura, _ => self.orca }
     }
 
     /// Belongs to the filament, not to the way of printing.
@@ -77,14 +78,14 @@ impl Row {
     }
 
     fn choices(&self, make: Make) -> Vec<[&'static str; 2]> {
-        let all = self.lists[match make { Make::Elegoo | Make::Orca => 0, Make::Prusa => 1, Make::Bambu => 2 }];
+        let all = self.lists[match make { Make::Elegoo | Make::Orca => 0, Make::Prusa => 1, Make::Bambu => 2, Make::Cura => 3 }];
         all.split("; ").filter_map(|c| c.trim().split_once('=')).map(|(v, n)| [v, n]).collect()
     }
 }
 
 /// The line of a setting, and its name as a text that lasts.
 pub fn row(make: Make, key: &str) -> Option<(&'static Row, &'static str)> {
-    if make != Make::Prusa {
+    if !matches!(make, Make::Prusa | Make::Cura) {
         if let Some(k) = crate::slicer::first_bed(key) {
             return ROWS.iter().find(|r| r.orca == BED).map(|r| (r, k));
         }
@@ -134,6 +135,7 @@ pub fn list(make: Make, bed: Option<&str>, value: &dyn Fn(&str, bool) -> Option<
             }
         }
         let unit = r.kind.trim_end_matches('+');
+        let unit = if make == Make::Cura && unit != "%" { unit.trim_end_matches('%') } else { unit };
         let whole = ["count", "layers", "°C", "fan"].contains(&unit);
         let unit = match unit { "fan" => "%", "count" | "number" => "", u => u };
         let percent = unit != "%" && unit.ends_with('%');
@@ -201,7 +203,7 @@ mod tests {
             }
         }
         // Nothing here starts a program or holds a script.
-        assert!(ROWS.iter().all(|r| [r.orca, r.prusa].iter().all(|k| !k.contains("gcode") && !k.contains("process") || *k == "gcode_resolution")));
+        assert!(ROWS.iter().all(|r| [r.orca, r.prusa, r.cura].iter().all(|k| !k.contains("gcode") && !k.contains("process") || *k == "gcode_resolution")));
     }
 
     #[test]

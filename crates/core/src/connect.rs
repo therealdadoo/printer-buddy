@@ -270,7 +270,7 @@ pub fn ask(address: &str, code: &str, ports: Ports) -> Res<Found> {
     } else {
         return Err(found);
     }
-    Err("No printer that this app knows answered at that address. Check that the printer is on, that it is on the same network, and that Windows Firewall allows Printer Buddy.".into())
+    Err("No printer that this app knows answered at that address. Check that the printer is on, that it is on the same network, and that the firewall of this computer allows Printer Buddy.".into())
 }
 
 /// Lets OctoPrint ask its user for access. Returns its full address and a sign for `allowed`.

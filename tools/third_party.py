@@ -1,11 +1,11 @@
-"""Writes THIRD-PARTY.md, every library in the Windows app with its licence, and THIRD-PARTY-LICENSES.txt, the texts of
-these licences, which the installer carries. Run it from the repository's root after `npm ci` in the folder app."""
+"""Writes THIRD-PARTY.md, every library in the app for Windows and Linux with its licence, and THIRD-PARTY-LICENSES.txt, the texts of
+these licences, which the installer and the packages carry. Run it from the repository's root after `npm ci` in the folder app."""
 import json
 import re
 import subprocess
 from pathlib import Path
 
-TARGET = "x86_64-pc-windows-gnu"
+TARGETS = ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"]
 HEAD = """# Third-party code, models and images
 
 `tools/third_party.py` writes this file; the parts that are not libraries are listed in that script.
@@ -60,14 +60,15 @@ def licences(libraries):
             none.append(f"{name}: {licence}")
     line = "=" * 78
     out = ["Licences of the libraries in Printer Buddy\n\nPrinter Buddy itself is under the Apache License 2.0, see LICENSE. tools/third_party.py writes this file.\n",
-           "It also holds SQLite, which is in the public domain, the standard library of Rust (MIT or Apache-2.0), parts of the\nruntimes of GCC (GPL with the GCC Runtime Library Exception) and mingw-w64, and Microsoft's WebView2 loader (BSD-3-Clause).\nThe source of the libraries under MPL-2.0 is at the addresses in THIRD-PARTY.md.\n"]
+           "It also holds SQLite, which is in the public domain, the standard library of Rust (MIT or Apache-2.0), parts of the\nruntimes of GCC (GPL with the GCC Runtime Library Exception) and mingw-w64, and Microsoft's WebView2 loader (BSD-3-Clause).\nThe source of the libraries under MPL-2.0 is at the addresses in THIRD-PARTY.md.\n"
+           "\nThe AppImage for Linux also holds unchanged libraries of Ubuntu 22.04 that the window needs, such as WebKitGTK, GTK and GLib\n(LGPL and others). Their source and licences are at https://packages.ubuntu.com/source/jammy/.\n"]
     out += [f"\n{line}\n{', '.join(sorted(names))}\n{line}\n\n{text}\n" for text, names in sorted(by.values(), key=lambda v: sorted(v[1]))]
     out.append(f"\n{line}\nThese come without a text of their own, and name only their licence\n{line}\n\n" + "\n".join(sorted(none)) + "\n")
     return "".join(out)
 
 
 def main():
-    tree = subprocess.run(["cargo", "tree", "-p", "printer-buddy", "--target", TARGET, "-e", "normal", "--prefix", "none", "-f", "{p}\t{l}\t{r}"], capture_output=True, text=True, check=True).stdout
+    tree = "".join(subprocess.run(["cargo", "tree", "-p", "printer-buddy", "--target", t, "-e", "normal", "--prefix", "none", "-f", "{p}\t{l}\t{r}"], capture_output=True, text=True, check=True).stdout for t in TARGETS)
     rust = set()
     for line in tree.splitlines():
         name, licence, link = (line.replace(" (*)", "").split("\t") + ["", ""])[:3]
@@ -78,8 +79,8 @@ def main():
     out.append("\n## Libraries in the interface (JavaScript)\n\n| Library | Licence |\n|---|---|\n")
     lock = json.load(open("app/package-lock.json"))["packages"]
     out += [f"| {k.removeprefix('node_modules/')} {v['version']} | {v.get('license', '')} |\n" for k, v in lock.items() if k and not v.get("dev")]
-    out.append("\nVite, TypeScript, the Tauri command line and Playwright are used to build and test, and are not part of the app.\nThe installer is made with NSIS (zlib licence) and fetches Microsoft's WebView2 when Windows lacks it.\n")
-    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--filter-platform", TARGET], capture_output=True, text=True, check=True).stdout)
+    out.append("\nVite, TypeScript, the Tauri command line and Playwright are used to build and test, and are not part of the app.\nThe installer is made with NSIS (zlib licence) and fetches Microsoft's WebView2 when Windows lacks it.\nThe packages for Linux use the system's WebKitGTK; the AppImage carries it, and is made with linuxdeploy (MIT).\n")
+    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", *(x for t in TARGETS for x in ("--filter-platform", t))], capture_output=True, text=True, check=True).stdout)
     where = {f"{p['name']} v{p['version']}": str(Path(p["manifest_path"]).parent) for p in meta["packages"]}
     all_ = [(n, x, where[n]) for n, x, _ in sorted(rust)]
     all_ += [(f"{k.removeprefix('node_modules/')} {v['version']}", v.get("license", ""), f"app/{k}") for k, v in lock.items() if k and not v.get("dev")]

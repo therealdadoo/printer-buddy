@@ -52,7 +52,10 @@ impl Source for Page {
     fn install(&self) -> Result<(), String> {
         let found = self.found.lock().unwrap_or_else(|p| p.into_inner());
         let Some((update, Some(file))) = found.as_ref() else { return Err("Look for new versions first.".into()) };
-        update.install(file).map_err(why)
+        update.install(file).map_err(why)?;
+        // On Windows the installer has ended the app by now. Here the new version is in place, and the app starts again.
+        self.core.stop();
+        self.app.restart()
     }
 
     fn restart(&self) {

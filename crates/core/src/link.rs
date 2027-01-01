@@ -150,6 +150,11 @@ impl App {
             return Ok(Value::Null);
         }
         let own = profile.as_ref().is_some_and(|p| slicer::is_own(p, &source));
+        // Cura makes no project without its window, so there is nothing that could stay in step.
+        if slicer.make == slicer::Make::Cura && tune.is_empty() && !own {
+            slicer::launch(&slicer, &source)?;
+            return Ok(Value::Null);
+        }
         let mut note = Value::Null;
         let mut open = source.clone();
         if own && tune.is_empty() {

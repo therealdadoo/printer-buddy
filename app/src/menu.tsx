@@ -35,7 +35,7 @@ export function RightClick({ screen, more }: { screen: Screen; /** What fits eve
           f.slices && !f.slicing && f.sliced !== 'yes' && s && { text: t('Get exact numbers'), run: () => act('slice', { printer: p?.id, path: f.path }, t('{} gets {}', s.name, f.name)) },
           s && { text: t('Open in {}', s.name), run: () => act<string | null>('open_slicer', { printer: p?.id, path: f.path }, (note) => (note ? tr(note) : t('{} opens {}', s.name, f.name))) }],
         [screen !== 'Files' && { text: t('Show under Files'), run: () => show(f.path, { plate: f.plate }) },
-          inApp && !f.own && { text: t('Show in Explorer'), run: () => { invoke('reveal', { path: f.path }).catch((e) => say(String(e), true)); } },
+          inApp && !f.own && { text: t('Show in its folder'), run: () => { invoke('reveal', { path: f.path }).catch((e) => say(String(e), true)); } },
           copy(f.name)]]];
     }
     if (a && 'spool' in a) {

@@ -129,6 +129,8 @@ export interface Care {
 export interface Found { kind: Printer['kind']; name: string; model: string; host: string; serial: string; needs_code: boolean; lan_only: boolean }
 
 export const inApp = isTauri();
+/** The one of these two that looks like a path on this computer. */
+export const like = (windows: string, others: string) => (navigator.userAgent.includes('Windows') ? windows : others);
 
 /** Asks the part of the app that does the counting. In a browser this goes to the development server. */
 export async function call<T = unknown>(name: string, args: object = {}): Promise<T> {

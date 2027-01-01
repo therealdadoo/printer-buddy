@@ -94,7 +94,7 @@ function Add() {
       <div style={{ flex: '1 1 320px' }}>
         <div className="row" style={{ marginBottom: 8, justifyContent: 'space-between' }}><span role="status">{found === null ? t('Searching your network...') : found.length ? t('Found on your network') : t('No new printers found')}</span><button type="button" className="btn" disabled={found === null} onClick={search}>{t('Search again')}</button></div>
         <div style={{ display: 'grid', gap: 8 }}>{found?.map((f) => <button type="button" key={f.host} className="btn" onClick={() => { setAddress(f.host); setName(f.name); setOcto(f.kind === 'octoprint'); (f.needs_code || f.kind === 'cc2' ? codeBox : nameBox).current?.focus(); }}><strong>{f.name}</strong><span className="dim" style={{ display: 'block' }}>{f.model}, {f.host}{f.lan_only ? '' : t(', LAN Only mode is off')}</span></button>)}</div>
-        {found?.length === 0 && <div className="dim">{t('Turn on the printer, and allow Printer Buddy if Windows Firewall asks. Many do not announce themselves: enter their address yourself.')}</div>}
+        {found?.length === 0 && <div className="dim">{t('Turn on the printer, and allow Printer Buddy if the firewall of this computer asks. Many do not announce themselves: enter their address yourself.')}</div>}
       </div>
       <form onSubmit={connect} className="grid" style={{ flex: '2 1 420px', '--w': '200px', alignItems: 'start' } as React.CSSProperties}>
         <div style={{ gridColumn: '1 / -1' }}>{t('Where to find the address and the code:')}</div>
@@ -103,7 +103,7 @@ function Add() {
         <label>{t('Address')}<input className="box" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('192.168.1.50 or a name')} autoComplete="off" /></label>
         <label>{t('Access code, password or key')}<input className="box" type="password" ref={codeBox} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></label>
         <label>{t('Name')}<input className="box" ref={nameBox} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('its own name if left empty')} /></label>
-        <div className="dim" style={{ gridColumn: '1 / -1' }}>{t('A code, password or key is kept in Windows Credential Manager. Most printers send their data unencrypted, so use this only on a home network that you trust.')}</div>
+        <div className="dim" style={{ gridColumn: '1 / -1' }}>{t('A code, password or key is kept where this computer keeps its passwords. Most printers send their data unencrypted, so use this only on a home network that you trust.')}</div>
         {error && <div className="bad" role="alert" style={{ gridColumn: '1 / -1' }}>{error}</div>}
         {octo && (sign ? <div className="warn" role="status" style={{ gridColumn: '1 / -1' }}>{t('Open OctoPrint in your browser and allow "Printer Buddy" there. The app waits, and then connects by itself.')}</div>
           : <div style={{ gridColumn: '1 / -1' }}><button type="button" className="go" disabled={busy || !address.trim()} onClick={ask}>{t('Ask OctoPrint for access')}</button></div>)}
@@ -156,9 +156,9 @@ function ThisPc() {
   const tells = snap.settings.notify !== 'off';
   const flip = (name: string, text: string, on: boolean, change: () => void) => <div className="option"><div><strong>{name}</strong><div className="dim">{text}</div></div><button type="button" role="switch" aria-label={name} aria-checked={on} className={on ? 'btn on' : 'btn'} onClick={change}>{on ? t('On') : t('Off')}</button></div>;
   return <Panel title={t('This app on your computer')}>
-    {auto !== null && flip(t('Start with Windows'), t('Begins to count as soon as you sign in.'), auto, () => invoke<boolean>('set_autostart', { on: !auto }).then(setAuto, (e) => say(String(e), true)))}
+    {auto !== null && flip(t('Start with the computer'), t('Begins to count as soon as you sign in.'), auto, () => invoke<boolean>('set_autostart', { on: !auto }).then(setAuto, (e) => say(String(e), true)))}
     {flip(t('Keep counting when the window is closed'), t('Off: closing the window ends the app.'), !quits, () => act('set', { key: 'on_close', value: quits ? 'hide' : 'quit' }, quits ? t('Closing the window keeps the app counting') : t('Closing the window ends the app')))}
-    {flip(t('Notifications'), t('Windows tells you when a filament runs low, maintenance is due or new firmware is out, also while the window is closed.'), tells, () => act('set', { key: 'notify', value: tells ? 'off' : 'on' }, tells ? t('Warnings are only shown in the app') : t('Windows shows the warnings, too')))}
+    {flip(t('Notifications'), t('A notification tells you when a filament runs low, maintenance is due or new firmware is out, also while the window is closed.'), tells, () => act('set', { key: 'notify', value: tells ? 'off' : 'on' }, tells ? t('Warnings are only shown in the app') : t('Show the warnings outside the window, too')))}
     <div className="option"><div><strong>{t('Copies of your data')}</strong><div className={snap.backup.problem ? 'bad' : 'dim'}>{snap.backup.problem ? tr(snap.backup.problem) : snap.backup.last ? t('Made once a day. The last one: {}', when(snap.backup.last)) : t('Made once a day, as soon as there is a spool or a printer.')}</div></div><button type="button" className="btn" onClick={backup}>{t('Show')}</button></div>
     <div className="dim gap">{t('The app counts filament only while it runs. Prints made while it is closed are added later from the printer\'s history, but a print that was stopped then can only be estimated.')}{snap.printers.some(listless) && <>{' '}{t('Prusa and Bambu Lab printers keep no list that the app can read. A print that both starts and ends while the app is closed is missing.')}</>}</div>
   </Panel>;

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb", "rpm", "appimage"],
+    "category": "Utility",
+    "shortDescription": "Follows 3D printers and counts the filament on every spool",
+    "longDescription": "Printer Buddy stands beside your 3D printer and your slicer. It follows your prints, counts the filament on every spool, and shows which files still fit.",
+    "homepage": "https://github.com/therealdadoo/printer-buddy"
+  }
+}

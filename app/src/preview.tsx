@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { call, type FileRow, type Fill, type Project, type SlicerState } from './api';
+import { call, like, type FileRow, type Fill, type Project, type SlicerState } from './api';
 import { useApp } from './ctx';
 import { Meter, Panel } from './parts';
 import { Open, FilamentPicker, useFilaments, Plate, Print, PrintOn, Settings } from './print';
@@ -98,11 +98,11 @@ export function SlicerPanel({ s, asked }: { s: SlicerState; asked: () => void })
   const test = s.test;
   const filaments = useFilaments(true, p?.id, s.names?.[0]);
   return <Panel title={t('Exact numbers from the slicer')}>
-    {s.all.length > 0 && <div className="row all" role="group" aria-label={t('Which slicer to use')}><span>{t('Slicer')}</span>{s.all.map((x) => <button type="button" key={x.id} className={x.id === s.make ? 'btn on' : 'btn'} aria-pressed={x.id === s.make} onClick={() => act('set_slicer', { printer: p?.id, make: x.id }, t('{} is used now', x.name)).then(() => setTimeout(asked, 800))}>{x.name}</button>)}{s.all.length < 4 && <button type="button" className="btn" aria-expanded={other} onClick={() => setOther(!other)}>{t('Another slicer...')}</button>}</div>}
-    {(!s.exe || (other && s.all.length < 4)) && <>
-      <div className={s.exe ? 'gap' : ''}>{s.exe ? t('Choose elegoo-slicer.exe, orca-slicer.exe, bambu-studio.exe or prusa-slicer.exe.') : t('No slicer was found that the app can use. If ELEGOO Slicer, Orca Slicer, Bambu Studio or PrusaSlicer is installed, give the place of elegoo-slicer.exe, orca-slicer.exe, bambu-studio.exe or prusa-slicer.exe.')}</div>
+    {s.all.length > 0 && <div className="row all" role="group" aria-label={t('Which slicer to use')}><span>{t('Slicer')}</span>{s.all.map((x) => <button type="button" key={x.id} className={x.id === s.make ? 'btn on' : 'btn'} aria-pressed={x.id === s.make} onClick={() => act('set_slicer', { printer: p?.id, make: x.id }, t('{} is used now', x.name)).then(() => setTimeout(asked, 800))}>{x.name}</button>)}{s.all.length < 5 && <button type="button" className="btn" aria-expanded={other} onClick={() => setOther(!other)}>{t('Another slicer...')}</button>}</div>}
+    {(!s.exe || (other && s.all.length < 5)) && <>
+      <div className={s.exe ? 'gap' : ''}>{s.exe ? t('Choose the program of ELEGOO Slicer, Orca Slicer, Bambu Studio, PrusaSlicer or Cura.') : t('No slicer was found that the app can use. If ELEGOO Slicer, Orca Slicer, Bambu Studio, PrusaSlicer or Cura is installed, give the full path of its program.')}</div>
       <form className="row gap" onSubmit={(e) => { e.preventDefault(); act('set_slicer', { printer: p?.id, path }, t('Looking for the slicer there')).then(() => setTimeout(asked, 800)); }}>
-        <input className="box" style={{ flex: '1 1 260px', width: 'auto' }} aria-label={t('Place of the slicer\'s program')} value={path} onChange={(e) => setPath(e.target.value)} placeholder={'C:\\Program Files\\OrcaSlicer\\orca-slicer.exe'} />
+        <input className="box" style={{ flex: '1 1 260px', width: 'auto' }} aria-label={t('Place of the slicer\'s program')} value={path} onChange={(e) => setPath(e.target.value)} placeholder={like('C:\\Program Files\\OrcaSlicer\\orca-slicer.exe', '/home/me/Applications/OrcaSlicer.AppImage')} />
         <button type="submit" className="btn" disabled={!path.trim()}>{t('Use it')}</button>
       </form></>}
     {s.exe && <>

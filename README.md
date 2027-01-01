@@ -2,8 +2,8 @@
 
 Know how much filament is left on every spool, before you start the next print.
 
-Printer Buddy is a free Windows app that stands beside your 3D printer and your slicer. It follows your prints, counts the
-filament of each spool, and tells you which of your files still fit on what is left.
+Printer Buddy is a free app for Windows and Linux that stands beside your 3D printer and your slicer. It follows your prints,
+counts the filament of each spool, and tells you which of your files still fit on what is left.
 
 **This is a beta.** So far it has been used with one real printer, an ELEGOO Centauri Carbon 2. It needs people with other
 printers and slicers to try it.
@@ -33,14 +33,35 @@ In English, German, Spanish, French and Chinese, and with colours that you choos
 
 ## Install it
 
+### Windows
+
 You need Windows 11. It may run on Windows 10 too, but nobody has tried yet.
 
 1. Load `Printer-Buddy_..._x64-setup.exe` from the newest release on the page "Releases" of this repository.
 2. Start it. Windows may say "Windows protected your PC", because the installer does not carry a paid certificate yet.
    Choose "More info", then "Run anyway". If you would rather not, [build it yourself](docs/DEVELOPING.md#build-and-test).
 3. Allow the network access that Windows asks for. The app needs it to find your printer.
-4. Choose "Add a printer". The app says where your printer shows its address and its code.
-5. Add a spool, and the folder in which you keep your print files.
+
+### Linux
+
+You need a PC with a 64-bit processor of Intel or AMD. Load the file for your system from the newest release on the page "Releases":
+
+- **Debian 12, Ubuntu 22.04, Linux Mint 21, or newer:** `Printer-Buddy_..._amd64.deb`. Install it with
+  `sudo apt install ./Printer-Buddy_..._amd64.deb`, or open it with your software centre.
+- **Fedora 38 or newer:** `Printer-Buddy_..._x86_64.rpm`. Install it with `sudo dnf install ./Printer-Buddy_..._x86_64.rpm`.
+- **Others with glibc 2.35 or newer:** `Printer-Buddy_..._x86_64.AppImage`. Allow it to run
+  (`chmod +x`), then start it.
+
+Good to know:
+
+- On GNOME, the icon next to the clock needs the extension "AppIndicator". Without it, start the app again to bring its window back.
+- Access codes go into the keyring of your desktop. Where there is none, they go into a file that only your user can read.
+- A slicer is found when it is installed as a package, as a Flatpak, or as an AppImage in a usual folder. You can also choose it by hand.
+
+### Then
+
+1. Choose "Add a printer". The app says where your printer shows its address and its code.
+2. Add a spool, and the folder in which you keep your print files.
 
 Keep the app running while you print: it can stay beside the clock without a window.
 
@@ -60,6 +81,7 @@ Keep the app running while you print: it can stay beside the clock without a win
 | Orca Slicer | The real program, on Linux |
 | PrusaSlicer | The real program, on Linux |
 | Bambu Studio | The real program (2.5), on Linux |
+| Cura | The real program (5.14), on Linux. The app works out Cura's settings itself; they were compared with Cura's own for its printers |
 
 Files from other slicers can be read and counted if they hold the usual notes about filament and time.
 
@@ -77,7 +99,8 @@ The computer and the printer must be in the same home network. The printer needs
 ## What it cannot do yet
 
 - Several filaments in one print (CANVAS, AMS, MMU): all of it is counted to one spool.
-- Run on macOS or Linux.
+- Run on macOS.
+- With Cura: run the scripts of its menu "Post Processing", or slice a project in which single objects have settings of their own.
 - Start prints on Bambu Lab printers.
 - Know a print that started and ended while the app was closed, on Prusa and Bambu Lab printers. The others keep a list.
 - Know exactly what a print used that was stopped while the app was closed. It is then estimated.
@@ -91,8 +114,9 @@ any warranty.
 
 ## Your data stays with you
 
-There is no account and no tracking. Spools, prints and settings are in a file on your computer, and access codes are in
-Windows Credential Manager. The app reads only two things from the internet, both from GitHub, and you can switch off both:
+There is no account and no tracking. Spools, prints and settings are in a file on your computer, and access codes are where
+your system keeps passwords (Windows Credential Manager, or the keyring on Linux). The app reads only two things from the
+internet, both from GitHub, and you can switch off both:
 the list of new versions of the app, and the list of firmware for the Centauri Carbon 2.
 
 The app copies its data once a day and before every new version. Type `backup` in the command line, or open "Copies of your data"

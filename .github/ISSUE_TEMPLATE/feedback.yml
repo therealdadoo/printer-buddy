@@ -18,7 +18,7 @@ body:
     id: system
     attributes:
       label: System
-      placeholder: Windows 11
+      placeholder: Windows 11, or Ubuntu 24.04 with GNOME
   - type: input
     id: printer
     attributes:

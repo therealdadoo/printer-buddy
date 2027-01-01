@@ -2,9 +2,11 @@
 
 For people who want to change or build it. [The README](../README.md) tells what it does and how to use it.
 
-The Files screen shows a preview of every STL, OBJ, 3MF and G-code file in the chosen folders. Files that are not sliced yet get an estimate of grams and time from their shape (`crates/core/src/model.rs`). When ELEGOO Slicer, Orca Slicer, Bambu Studio or PrusaSlicer is installed, the app can run it without its window for exact numbers (`crates/core/src/slicer.rs`, and `prusa.rs` for the settings of PrusaSlicer): one file at a time, on one core, with a memory limit of 3 GB.
+The Files screen shows a preview of every STL, OBJ, 3MF and G-code file in the chosen folders. Files that are not sliced yet get an estimate of grams and time from their shape (`crates/core/src/model.rs`). When ELEGOO Slicer, Orca Slicer, Bambu Studio, PrusaSlicer or Cura is installed, the app can run it without its window for exact numbers (`crates/core/src/slicer.rs`, `prusa.rs` for the settings of PrusaSlicer, and `cura.rs` for Cura): one file at a time, on one core, with a memory limit of 3 GB.
 
 "Layers and all settings" opens a window for one file. It offers the settings that the chosen slicer lists of itself (`crates/core/src/options.rs`; `options.txt` holds the names and units), so the list follows the slicer and its version. A setting that is not in `options.txt` is not offered. Bambu Studio has other words than Orca Slicer for some choices, and replaces a word that it does not know without a message; `options::translate` gives each slicer its own. The sliced file is drawn layer by layer from an index of where its layers begin (`crates/recorder/src/layers.rs`).
+
+Cura is different: its engine cannot read Cura's settings. Cura's window works them out, from about 750 settings with formulas in Python and up to eight layers of profiles for the printer and for each nozzle, and hands the engine the results. `cura.rs` does the same: it reads the layers that are chosen in Cura, works out the formulas with a small reader for them (`formula.rs`, which knows only what Cura's files use and runs nothing else), and gives the engine every value. A formula that it does not know is an error, and never a guess. When you choose another filament, it looks for the profile that fits, like Cura does. Projects bring the layers that were saved in them. Cura's scripts ("Post Processing") are programs and are not run; the app says so. Nothing of Cura's source was copied. Each version of Cura has a folder of its own, and the app takes the one that belongs to the installed program.
 
 "New plate" and "Several on one plate" put models and copies together (`crates/core/src/layout.rs` for the geometry, `plates.rs` for the commands). The app writes each plate as a 3MF file with shapes and places only, in its own data folder, and makes it again when one of its models changes. From there it is sliced and printed like any other file. The slicer is told not to arrange it. "Arrange all" puts the group in the middle, away from the edges, and leaves more room between parts when the print settings have supports or a wide brim. `crates/core/tests/layout.rs` checks the places with a real Orca Slicer, Bambu Studio and PrusaSlicer.
 
@@ -22,7 +24,9 @@ The app reads from the printer. It makes the printer do something only when you 
 print a file, after you confirm it on the Files screen (`crates/core/src/send.rs`), switch its light, or move,
 heat and cool for diagnosis on the Maintenance screen (`crates/core/src/care.rs`). It also turns the camera's picture on while
 the Dashboard shows it, and off afterwards (`crates/core/src/camera.rs`). It keeps its data in
-`%LOCALAPPDATA%\io.github.printer-buddy` and the access code in Windows Credential Manager.
+`%LOCALAPPDATA%\io.github.printer-buddy` on Windows and `~/.local/share/io.github.printer-buddy` on Linux. Access codes are in Windows
+Credential Manager, or in the keyring of the desktop on Linux (`crates/core/src/secrets.rs`). Without a keyring they are in `codes.json`
+in the data folder, which only the user can read.
 
 ## Projects
 
@@ -70,20 +74,27 @@ The tests use small stand-ins. Name a real program and its settings to run those
     BUDDY_REAL_BAMBU=/path/bambu-studio BUDDY_BAMBU_PROFILES=/path/resources/profiles cargo test -p buddy-core
 
 `BUDDY_REAL_SLICER` and `BUDDY_REAL_PROFILES` do the same for Orca Slicer, `BUDDY_REAL_PRUSA` and `BUDDY_PRUSA_PROFILES` for PrusaSlicer.
+For Cura, `BUDDY_REAL_CURA` is the program and `BUDDY_REAL_CURA_DATA` the folder with its settings, in which at least one printer is set up.
+`BUDDY_REAL_CURA_PROJECTS` is a folder with projects (`.3mf`) and the files that Cura itself made of them (the same name with `.gcode`).
 
 ## Languages
 
-The interface speaks English, German, Spanish, French and Simplified Chinese. The first start takes the language of Windows; the button at the top right changes it. The English text is the key of every dictionary in `app/src/lang`. A new language is one file there, one line in `app/src/i18n.ts` and one in `crates/core/src/lang.rs`. Log files and the database stay English. The translations were made by an AI and have not been checked by native speakers yet: corrections are welcome.
+The interface speaks English, German, Spanish, French and Simplified Chinese. The first start takes the language of the system; the button at the top right changes it. The English text is the key of every dictionary in `app/src/lang`. A new language is one file there, one line in `app/src/i18n.ts` and one in `crates/core/src/lang.rs`. Log files and the database stay English. The translations were made by an AI and have not been checked by native speakers yet: corrections are welcome.
 
 ## Build and test
 
     cargo test
     cargo build -p buddy-core --example devserver
     cd app && npm install && npm run build && node test.mjs   # drives the interface with Playwright, in several parts beside each other
-    npx tauri build --target x86_64-pc-windows-gnu            # installer; needs mingw-w64 and NSIS
+    npx tauri build --target x86_64-pc-windows-gnu            # installer for Windows; needs mingw-w64 and NSIS
+    npx tauri build                                           # on Linux: .deb, .rpm and AppImage
 
 Do not build the installer with Rust 1.101.0 on Ubuntu 24.04: [that pair makes a program that ends at once](https://github.com/rust-lang/rust/issues/168322).
-Use the version that `.github/workflows/release.yml` names. `tools/opens.ps1` tries a finished installer on a Windows that can be thrown away.
+Use the version that `.github/workflows/release.yml` names. `tools/opens.ps1` tries a finished installer on a Windows that can be thrown away, and `tools/opens.sh` does the same with a package for Linux.
+
+On Linux the app needs WebKitGTK 4.1. On Debian and Ubuntu, `libwebkit2gtk-4.1-dev librsvg2-dev` are enough to build it, with `rpm` for that package.
+A program runs only where the C library is at least as new as the one it was built with. That is why the release is built in a container with
+Ubuntu 22.04.
 
 `devserver` runs the app in a browser at http://127.0.0.1:4650 with five simulated printers; it prints the addresses of those that can be added.
 
@@ -116,7 +127,7 @@ before and after.
 ## Your own printer's details
 
 Nothing in this repository names a real printer, and nothing should. The app asks for address and access code when you add
-a printer, and keeps them on your PC only: codes in Windows Credential Manager, the rest in its data folder.
+a printer, and keeps them on your PC only: codes where the system keeps passwords, the rest in its data folder.
 For the developer tool `live`, copy `printers.example.json` to `printers.local.json` (ignored by git) and fill that in.
 All sample prints, serial numbers and camera pictures in the tests are made up.
 

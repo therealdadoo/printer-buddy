@@ -58,6 +58,11 @@ impl GcodeInfo {
         }
     }
 
+    /// Like `grams`. Where the file says nothing about its filament, `density` counts.
+    pub fn grams_at(&self, density: f64) -> f64 {
+        self.grams().unwrap_or_else(|| grams(self.total_mm, density, self.diameter.unwrap_or(1.75)))
+    }
+
     /// Filament fed up to `mm` into `layer` (1-based).
     pub fn mm_into_layer(&self, layer: u64, mm: f64) -> Option<f64> {
         let i = usize::try_from(layer).ok()?.checked_sub(1)?;
@@ -516,6 +521,8 @@ mod tests {
 
     #[test]
     fn grams_matches_the_known_pla_figure() {
+        let i = GcodeInfo { total_mm: 1000.0, ..Default::default() };
+        assert!(i.grams().is_none() && (i.grams_at(1.24) - 2.98).abs() < 0.01);
         assert!((grams(1000.0, 1.24, 1.75) - 2.983).abs() < 0.001);
     }
 }
