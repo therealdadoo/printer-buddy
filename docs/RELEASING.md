@@ -33,8 +33,9 @@ Copies made before step 2 have no address. Their users install the first public 
 3. Security: run `cargo audit`, and `npm audit` in `app`. Run `python3 tools/third_party.py`. Did anything new that reads files or messages from outside get limits
    and a test with harmful input?
 4. Run the tests, then `python3 tools/release.py check`, and commit.
-5. `git tag v0.3.0`, then push the commit and the tag. `.github/workflows/release.yml` builds, signs and checks the
-   installer, and makes a **draft** on the page of releases.
+5. Push the commit to `main`. On GitHub, open Actions > Release > "Run workflow", and choose `main`. (Or push a tag:
+   `git tag v0.3.0`.) `.github/workflows/release.yml` builds, signs and checks the installer, and makes a **draft** on the
+   page of releases. GitHub makes the tag when the draft is published.
 6. Load the installer from the draft and try it. Then press "Publish release". From then on the app finds it.
    Leave "Set as a pre-release" off, also for a beta: the app does not see pre-releases.
 

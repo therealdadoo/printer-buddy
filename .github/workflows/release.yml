@@ -1,14 +1,17 @@
-# Builds and signs a version when a tag such as v0.3.0 is pushed, and leaves it as a draft on the page of releases.
+# Builds and signs a version, and leaves it as a draft on the page of releases. It starts with the button "Run workflow"
+# on GitHub's page Actions, which takes the version from the files on main, or when a tag such as v0.3.0 is pushed.
 # Nobody gets it before somebody publishes that draft by hand. docs/RELEASING.md tells what has to be set up once.
 name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency: release
 jobs:
   windows:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -16,7 +19,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Is everything ready for this version?
-        run: python3 tools/release.py check "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            TAG="v$(python3 -c 'import json; print(json.load(open("app/package.json"))["version"])')"
+          fi
+          python3 tools/release.py check "$TAG"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "There is a release or a draft for $TAG already."
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: No known security holes in the packages
         run: |
           cargo install cargo-audit --version 0.23.0 --locked
@@ -38,9 +54,9 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}
-        run: python3 tools/release.py pack target/x86_64-pc-windows-gnu/release/bundle/nsis/*_"${GITHUB_REF_NAME#v}"_x64-setup.exe
+        run: python3 tools/release.py pack target/x86_64-pc-windows-gnu/release/bundle/nsis/*_"${TAG#v}"_x64-setup.exe
       - name: Put it on the page of releases, as a draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Printer Buddy ${GITHUB_REF_NAME#v}" --notes-file release/notes.md release/*.exe release/*.sig release/latest.json
+        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Printer Buddy ${TAG#v}" --notes-file release/notes.md release/*.exe release/*.sig release/latest.json
