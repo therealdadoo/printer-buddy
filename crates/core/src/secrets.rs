@@ -68,31 +68,46 @@ mod store {
 
     #[cfg(target_os = "linux")]
     mod ring {
-        use std::{sync::mpsc::channel, thread, time::Duration};
+        use secret_service::{blocking::{Collection, SecretService}, EncryptionType, Error};
+        use std::{collections::HashMap, sync::mpsc::channel, thread, time::Duration};
 
+        fn name(serial: &str) -> HashMap<&str, &str> {
+            HashMap::from([("service", "Printer Buddy"), ("username", serial)])
+        }
+        fn read(ring: &Collection, serial: &str) -> Result<Option<String>, Error> {
+            let all = ring.search_items(name(serial))?;
+            all.first().map(|x| x.get_secret().map(|b| String::from_utf8_lossy(&b).into_owned())).transpose()
+        }
         /// A locked keyring first asks the user for its password. Nothing here waits for that without an end.
-        fn ask<T: Send + 'static>(serial: &str, what: impl FnOnce(keyring::Entry) -> keyring::Result<T> + Send + 'static) -> Option<T> {
+        fn ask<T: Send + 'static>(serial: &str, what: impl FnOnce(&Collection, &str) -> Result<T, Error> + Send + 'static) -> Option<T> {
             let (serial, (tx, rx)) = (serial.to_string(), channel());
             thread::spawn(move || {
-                let _ = tx.send(keyring::Entry::new("Printer Buddy", &serial).and_then(what));
+                let _ = tx.send((|| {
+                    let all = SecretService::connect(EncryptionType::Dh)?;
+                    let ring = all.get_default_collection()?;
+                    ring.unlock()?;
+                    what(&ring, &serial)
+                })());
             });
             match rx.recv_timeout(Duration::from_secs(60)).ok()? {
                 Ok(x) => Some(x),
-                Err(keyring::Error::NoEntry) => None,
                 // There is often none at all, for instance on a server.
                 Err(why) => { crate::trace::note("keyring", &why.to_string()); None }
             }
         }
         pub fn get(serial: &str) -> Option<String> {
-            ask(serial, |x| x.get_password())
+            ask(serial, read).flatten()
         }
         pub fn set(serial: &str, code: &str) -> bool {
             let code = code.to_string();
-            // Read again, because some take it and keep nothing.
-            ask(serial, move |x| { x.set_password(&code)?; Ok(x.get_password()? == code) }) == Some(true)
+            ask(serial, move |ring, serial| {
+                ring.create_item(&format!("Printer Buddy: {serial}"), name(serial), code.as_bytes(), true, "text/plain")?;
+                // Read again, because some take it and keep nothing.
+                Ok(read(ring, serial)?.as_ref() == Some(&code))
+            }) == Some(true)
         }
         pub fn forget(serial: &str) {
-            ask(serial, |x| x.delete_credential());
+            ask(serial, |ring, serial| ring.search_items(name(serial))?.iter().try_for_each(|x| x.delete()));
         }
     }
 

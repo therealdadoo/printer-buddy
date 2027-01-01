@@ -30,7 +30,7 @@
 | Library | Licence | Source |
 |---|---|---|
 | adler2 v2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://github.com/oyvindln/adler2 |
-| aes v0.8.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers |
+| aes v0.9.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers |
 | aho-corasick v1.1.5 | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick |
 | alloc-no-stdlib v3.0.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
 | alloc-stdlib v0.3.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
@@ -39,7 +39,6 @@
 | async-broadcast v0.7.2 | MIT OR Apache-2.0 | https://github.com/smol-rs/async-broadcast |
 | async-channel v2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-channel |
 | async-executor v1.14.1 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-executor |
-| async-fs v2.3.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-fs |
 | async-io v2.7.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-io |
 | async-lock v3.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-lock |
 | async-process v2.6.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-process |
@@ -57,9 +56,8 @@
 | bit-vec v0.10.2 | Apache-2.0 OR MIT | https://github.com/contain-rs/bit-vec |
 | bitflags v1.3.2 | MIT/Apache-2.0 | https://github.com/bitflags/bitflags |
 | bitflags v2.13.3 | MIT OR Apache-2.0 | https://github.com/bitflags/bitflags |
-| block-buffer v0.10.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | block-buffer v0.12.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
-| block-padding v0.3.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| block-padding v0.4.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | blocking v1.7.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/blocking |
 | brotli v9.1.6 | BSD-3-Clause AND MIT | https://github.com/dropbox/rust-brotli |
 | brotli-decompressor v6.4.2 | BSD-3-Clause/MIT | https://github.com/dropbox/rust-brotli-decompressor |
@@ -71,27 +69,28 @@
 | camino v1.2.6 | MIT OR Apache-2.0 | https://github.com/camino-rs/camino |
 | cargo-platform v0.3.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/cargo |
 | cargo_metadata v0.23.1 | MIT | https://github.com/oli-obk/cargo_metadata |
-| cbc v0.1.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-modes |
+| cbc v0.2.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-modes |
 | cfb v0.14.0 | MIT | https://github.com/mdsteele/rust-cfb |
 | cfg-if v1.0.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/cfg-if |
 | chacha20 v0.10.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/stream-ciphers |
 | chrono v0.4.46 | MIT OR Apache-2.0 | https://github.com/chronotope/chrono |
-| cipher v0.4.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
+| cipher v0.5.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
+| cmov v0.5.4 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
 | concurrent-queue v2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/concurrent-queue |
 | const-oid v0.10.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | constant_time_eq v0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | https://codeberg.org/cesarb/constant_time_eq |
 | cookie v0.18.4 | MIT OR Apache-2.0 | https://github.com/SergioBenitez/cookie-rs |
-| cpufeatures v0.2.17 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| cpubits v0.1.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | cpufeatures v0.3.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | crc32fast v1.5.6 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | crossbeam-channel v0.5.17 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | crossbeam-queue v0.3.14 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | crossbeam-utils v0.8.23 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
-| crypto-common v0.1.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | crypto-common v0.2.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | cssparser v0.38.0 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | cssparser-macros v0.7.1 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | ctor v1.0.15 | Apache-2.0 OR MIT | https://github.com/mmastrac/linktime |
+| ctutils v0.4.9 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
 | darling v0.24.1 | MIT | https://github.com/TedDriggs/darling |
 | darling_core v0.24.1 | MIT | https://github.com/TedDriggs/darling |
 | darling_macro v0.24.1 | MIT | https://github.com/TedDriggs/darling |
@@ -99,7 +98,6 @@
 | deranged v0.5.9 | MIT OR Apache-2.0 | https://github.com/jhpratt/deranged |
 | derive_more v2.1.1 | MIT | https://github.com/JelteF/derive_more |
 | derive_more-impl v2.1.1 | MIT | https://github.com/JelteF/derive_more |
-| digest v0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | digest v0.11.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | dirs v6.0.0 | MIT OR Apache-2.0 | https://github.com/soc/dirs-rs |
 | dirs v7.0.0 | MIT OR Apache-2.0 | https://codeberg.org/dirs/dirs-rs |
@@ -147,7 +145,6 @@
 | gdkwayland-sys v0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | gdkx11 v0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | gdkx11-sys v0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
-| generic-array v0.14.7 | MIT | https://github.com/fizyk20/generic-array.git |
 | getrandom v0.2.17 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | getrandom v0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | getrandom v0.4.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
@@ -166,8 +163,8 @@
 | hashlink v0.12.3 | MIT OR Apache-2.0 | https://github.com/djc/hashlink |
 | heck v0.5.0 | MIT OR Apache-2.0 | https://github.com/withoutboats/heck |
 | hex v0.4.3 | MIT OR Apache-2.0 | https://github.com/KokaKiwi/rust-hex |
-| hkdf v0.12.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/KDFs/ |
-| hmac v0.12.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/MACs |
+| hkdf v0.13.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/KDFs/ |
+| hmac v0.13.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/MACs |
 | html5ever v0.40.1 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | http v1.6.0 | MIT OR Apache-2.0 | https://github.com/hyperium/http |
 | http-body v1.1.0 | MIT | https://github.com/hyperium/http-body |
@@ -196,7 +193,7 @@
 | infer v0.22.0 | MIT | https://github.com/bojand/infer |
 | inotify v0.11.5 | ISC | https://github.com/hannobraun/inotify-rs |
 | inotify-sys v0.1.8 | ISC | https://github.com/hannobraun/inotify-sys |
-| inout v0.1.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| inout v0.2.6 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | ipnet v2.12.3 | MIT OR Apache-2.0 | https://github.com/krisprice/ipnet |
 | is-docker v0.2.0 | MIT | https://github.com/TheLarkInn/is-docker |
 | is-wsl v0.4.0 | MIT | https://github.com/TheLarkInn/is-wsl |
@@ -230,7 +227,6 @@
 | muda v0.22.3 | Apache-2.0 OR MIT | https://github.com/tauri-apps/muda |
 | native-tls v0.2.18 | MIT OR Apache-2.0 | https://github.com/rust-native-tls/rust-native-tls |
 | new_debug_unreachable v1.0.6 | MIT | https://github.com/mbrubeck/rust-debug-unreachable |
-| nix v0.29.0 | MIT | https://github.com/nix-rust/nix |
 | notify v9.0.1 | CC0-1.0 | https://github.com/notify-rs/notify.git |
 | notify-rust v4.19.1 | MIT OR Apache-2.0 | https://github.com/hoodie/notify-rust |
 | notify-types v2.3.1 | MIT OR Apache-2.0 | https://github.com/notify-rs/notify.git |
@@ -266,17 +262,13 @@
 | polling v3.12.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/polling |
 | potential_utf v0.1.6 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | powerfmt v0.2.1 | MIT OR Apache-2.0 | https://github.com/jhpratt/powerfmt |
-| ppv-lite86 v0.2.21 | MIT OR Apache-2.0 | https://github.com/cryptocorrosion/cryptocorrosion |
 | precomputed-hash v0.1.1 | MIT | https://github.com/emilio/precomputed-hash |
 | proc-macro-crate v3.5.0 | MIT OR Apache-2.0 | https://github.com/bkchr/proc-macro-crate |
 | proc-macro2 v1.0.113 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
 | quick-xml v0.43.0 | MIT | https://github.com/tafia/quick-xml |
 | quote v1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | rand v0.10.5 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
-| rand v0.8.8 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
-| rand_chacha v0.3.1 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
 | rand_core v0.10.1 | MIT OR Apache-2.0 | https://github.com/rust-random/rand_core |
-| rand_core v0.6.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
 | raw-window-handle v0.6.2 | MIT OR Apache-2.0 OR Zlib | https://github.com/rust-windowing/raw-window-handle |
 | regex v1.13.2 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | regex-automata v0.4.19 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
@@ -299,7 +291,7 @@
 | schemars v0.8.22 | MIT | https://github.com/GREsau/schemars |
 | schemars_derive v0.8.22 | MIT | https://github.com/GREsau/schemars |
 | scopeguard v1.2.0 | MIT OR Apache-2.0 | https://github.com/bluss/scopeguard |
-| secret-service v4.0.0 | MIT OR Apache-2.0 | https://github.com/hwchen/secret-service-rs.git |
+| secret-service v6.0.0 | MIT OR Apache-2.0 | https://github.com/open-source-cooperative/secret-service-rs.git |
 | selectors v0.41.0 | MPL-2.0 | https://github.com/servo/stylo |
 | semver v1.0.28 | MIT OR Apache-2.0 | https://github.com/dtolnay/semver |
 | serde v1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
@@ -315,8 +307,6 @@
 | serialize-to-javascript v0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
 | serialize-to-javascript-impl v0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
 | servo_arc v0.5.0 | MIT OR Apache-2.0 | https://github.com/servo/stylo |
-| sha1 v0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
-| sha2 v0.10.9 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | sha2 v0.11.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | signal-hook-registry v1.4.9 | MIT OR Apache-2.0 | https://github.com/vorner/signal-hook |
 | simd-adler32 v0.3.10 | MIT | https://github.com/mcountryman/simd-adler32 |
@@ -328,7 +318,6 @@
 | soup3-sys v0.9.0 | MIT | https://gitlab.gnome.org/World/Rust/soup3-rs |
 | spin v0.9.9 | MIT | https://github.com/mvdnes/spin-rs.git |
 | stable_deref_trait v1.2.1 | MIT OR Apache-2.0 | https://github.com/storyyeller/stable_deref_trait |
-| static_assertions v1.1.0 | MIT OR Apache-2.0 | https://github.com/nvzqz/static-assertions-rs |
 | string_cache v0.11.0 | MIT OR Apache-2.0 | https://github.com/servo/string-cache |
 | strsim v0.11.1 | MIT | https://github.com/rapidfuzz/strsim-rs |
 | subtle v2.6.1 | BSD-3-Clause | https://github.com/dalek-cryptography/subtle |
@@ -416,7 +405,6 @@
 | windows-result v0.4.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-strings v0.5.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys v0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
-| windows-sys v0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys v0.59.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys v0.60.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys v0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
@@ -431,21 +419,16 @@
 | wry v0.58.3 | Apache-2.0 OR MIT | https://github.com/tauri-apps/wry |
 | x11 v2.21.0 | MIT | https://github.com/AltF02/x11-rs.git |
 | x11-dl v2.21.0 | MIT | https://github.com/AltF02/x11-rs.git |
-| xdg-home v1.3.0 | MIT | https://github.com/zeenix/xdg-home |
 | xxhash-rust v0.8.21 | BSL-1.0 | https://github.com/DoumanAsh/xxhash-rust |
 | yoke v0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | yoke-derive v0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| zbus v4.4.0 | MIT | https://github.com/dbus2/zbus/ |
 | zbus v5.19.3 | MIT | https://github.com/z-galaxy/zbus/ |
 | zbus v6.12.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_macros v4.4.0 | MIT | https://github.com/dbus2/zbus/ |
 | zbus_macros v5.19.3 | MIT | https://github.com/z-galaxy/zbus/ |
 | zbus_macros v6.12.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_names v3.0.0 | MIT | https://github.com/dbus2/zbus/ |
 | zbus_names v4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
 | zbus_utils v6.3.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | zcheapstr v1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
-| zerocopy v0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
 | zerofrom v0.1.8 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | zerofrom-derive v0.1.8 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | zeroize v1.9.2 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
@@ -458,12 +441,10 @@
 | zmij v1.0.23 | MIT | https://github.com/dtolnay/zmij |
 | zocket v0.3.0 | MIT | https://github.com/z-galaxy/zocket |
 | zopfli v0.8.4 | Apache-2.0 | https://github.com/zopfli-rs/zopfli |
+| zruntime v0.2.5 | MIT | https://github.com/z-galaxy/zruntime |
 | zruntime v0.3.1 | MIT | https://github.com/z-galaxy/zruntime |
-| zvariant v4.2.0 | MIT | https://github.com/dbus2/zbus/ |
 | zvariant v5.15.2 | MIT | https://github.com/z-galaxy/zbus/ |
-| zvariant_derive v4.2.0 | MIT | https://github.com/dbus2/zbus/ |
 | zvariant_derive v5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
-| zvariant_utils v2.1.0 | MIT | https://github.com/dbus2/zbus/ |
 | zvariant_utils v4.2.1 | MIT | https://github.com/z-galaxy/zbus/ |
 
 ## Libraries in the interface (JavaScript)

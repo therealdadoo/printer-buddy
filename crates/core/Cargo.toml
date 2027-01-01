@@ -27,7 +27,7 @@ windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Securit
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
+secret-service = { version = "6", features = ["crypto-rust"] }
 
 [dev-dependencies]
 bytes = "1"
