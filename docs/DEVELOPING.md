@@ -74,6 +74,9 @@ The interface speaks English, German, Spanish, French and Simplified Chinese. Th
     cd app && npm install && npm run build && node test.mjs   # drives the interface with Playwright, in several parts beside each other
     npx tauri build --target x86_64-pc-windows-gnu            # installer; needs mingw-w64 and NSIS
 
+Do not build the installer with Rust 1.101.0 on Ubuntu 24.04: [that pair makes a program that ends at once](https://github.com/rust-lang/rust/issues/168322).
+Use the version that `.github/workflows/release.yml` names. `tools/opens.ps1` tries a finished installer on a Windows that can be thrown away.
+
 `devserver` runs the app in a browser at http://127.0.0.1:4650 with five simulated printers; it prints the addresses of those that can be added.
 
 The Maintenance screen counts printing hours for a schedule, and compares the printer's firmware with the file
