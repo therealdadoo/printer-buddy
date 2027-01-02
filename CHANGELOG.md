@@ -5,6 +5,7 @@
 ## Unreleased
 
 - Files > Projects: a file that has all its copies is marked, and moves to "Completed" at the end of its project. It comes back by itself when you ask for more copies, or correct the number under "Printed". While the pointer or the keyboard is in a row, the rows stay where they are.
+- A right click on a file adds it to a project or takes it out, wherever files are listed. "A new project..." makes one with this file, and opens it to be named and filled.
 
 ## 0.3.0
 

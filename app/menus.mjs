@@ -1,6 +1,6 @@
 // The app's own menu for the right mouse button: what it offers on a file, a spool, a printer and elsewhere, with the mouse and the keys.
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { several } from './several.mjs';
 
@@ -30,6 +30,27 @@ export async function menus(s) {
   const last = page.locator('.view .confirm').filter({ hasText: 'Print on Workshop' }); await last.getByText('44 g, leaves').waitFor(); await page.waitForTimeout(600); const seen = await last.boundingBox(); assert.ok(seen.y > 0 && seen.y + seen.height < 1050, 'it can be seen at once'); assert.ok(!(await call('snapshot')).printers[0].sending);
   await last.getByRole('button', { name: 'Cancel' }).click(); await page.keyboard.press('Escape'); await page.keyboard.press('1'); await page.keyboard.press('4');
   await page.locator('.view').getByRole('button', { name: 'Print on Workshop...' }).waitFor(); assert.equal(await last.count(), 0);
+
+  // Without a project, a file goes into a new one: it is named after the file, and the projects page asks for a better name.
+  const PROJECT = 'Add to or remove from a project...', all = async () => (await call('files', {})).projects, holds = async (n) => (await all()).find((x) => x.name === n)?.files.map((f) => f.name) ?? [];
+  const until = async (ok) => { for (let n = 0; n < 50; n++) { if (await ok()) return; await page.waitForTimeout(100); } assert.fail(`not in time: ${ok}`); };
+  await page.keyboard.press('1'); await fit.click({ button: 'right' }); assert.ok((await entries()).includes(PROJECT)); await pick(PROJECT); await gone();
+  const stem = name.replace(/\.[^.]+$/, ''), form = page.locator('.project').getByLabel('Name of the project'); await form.waitFor(); await page.getByRole('region', { name: stem, exact: true }).getByRole('button', { name, exact: true }).waitFor();
+  assert.deepEqual(await form.evaluate((e) => [e.value, e === document.activeElement, e.selectionEnd - e.selectionStart]), [stem, true, stem.length]); await shot('101-new-project');
+  await page.keyboard.type('Shelf'); await page.keyboard.press('Enter'); await page.getByRole('region', { name: 'Shelf', exact: true }).waitFor(); assert.deepEqual(await holds('Shelf'), [name]);
+  // With a project, the menu lists them, says which have the file, and a click adds it or takes it out. The page stays.
+  const box = (n) => menu.getByRole('menuitemcheckbox', { name: n, exact: true });
+  await page.getByRole('button', { name: 'Folders', exact: true }).click(); await page.getByPlaceholder('part of a file name').fill('Cats_part_7.'); const cat = page.locator('tr.file', { hasText: 'Cats_part_7.stl' }).first();
+  await cat.click({ button: 'right' }); await pick(PROJECT); await box('Shelf').waitFor(); await inside(); assert.equal(await box('Shelf').getAttribute('aria-checked'), 'false'); await shot('101-projects');
+  await box('Shelf').click(); await gone(); await until(async () => (await holds('Shelf')).length === 2); await until(async () => (await reply()) === 'Cats_part_7.stl is in Shelf now'); await cat.waitFor();
+  await cat.click({ button: 'right' }); await pick(PROJECT); await box('Shelf').and(menu.locator('[aria-checked=true]')).click(); await until(async () => (await holds('Shelf')).length === 1); await until(async () => (await reply()) === 'Cats_part_7.stl is no longer in Shelf');
+  // By keys too, for a second project; a name that is taken gets a number. The preview has the same menu.
+  await call('project_add', { name: 'cats_part_7' }); await cat.click(); await page.locator('.view h3', { hasText: 'Cats_part_7.stl' }).click({ button: 'right' }); await pick(PROJECT); await box('Shelf').waitFor(); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await gone();
+  await form.waitFor(); assert.equal(await form.inputValue(), 'Cats_part_7 2'); await page.keyboard.press('Escape'); await page.getByRole('region', { name: 'Cats_part_7 2', exact: true }).getByRole('button', { name: 'Cancel' }).click();
+  // In a project, a file that is gone from the folders can still be taken out, but not put into another one.
+  const was7 = join(data, 'prints', 'Cats', 'Cats_part_7.stl'); renameSync(was7, join(data, 'away.stl')); await call('rescan'); const lost = page.locator('.project tr.file', { hasText: 'no longer in your folders' }); await lost.waitFor();
+  await lost.click({ button: 'right' }); assert.deepEqual(await entries(), [PROJECT, 'Copy the name']); await pick(PROJECT); await box('Cats_part_7 2').waitFor(); assert.equal(await menu.getByRole('menuitemcheckbox').count(), 1); assert.equal((await entries()).length, 0); await box('Cats_part_7 2').click(); await lost.waitFor({ state: 'detached' });
+  renameSync(join(data, 'away.stl'), was7); await call('rescan'); await page.getByPlaceholder('part of a file name').fill(''); await page.getByRole('button', { name: 'Folders', exact: true }).click();
 
   // A spool goes on a printer and off again; to weigh it leads to the form.
   await page.keyboard.press('3'); const blue = page.getByRole('row').filter({ hasText: 'PLA Blue' });

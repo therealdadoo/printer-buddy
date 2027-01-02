@@ -63,10 +63,10 @@ export function Files() {
   const shown = view === 'projects' ? inProjects : view !== 'folders' ? flat.slice(0, SHOWN) : lines.slice(0, SHOWN).flatMap((l) => l.file ?? []);
   const current = shown.find((f) => keyOf(f) === chosen) ?? rows.find((f) => keyOf(f) === chosen) ?? shown[0];
   // Another page asked for a file, such as the one that is being sliced.
-  const wish = useRef<typeof aim>(null), [project, setProject] = useState<number | null>(null);
+  const wish = useRef<typeof aim>(null), [project, setProject] = useState<number | null>(null), [fresh, setFresh] = useState(false);
   useEffect(() => {
     if (!aim || wish.current === aim) return;
-    if (aim.project != null) { wish.current = aim; setView('projects'); setFind(''); setSetup(false); setProject(aim.project || null); return; }
+    if (aim.project != null) { wish.current = aim; setView('projects'); setFind(''); setSetup(false); setProject(aim.project || null); setFresh(!!aim.fresh); return; }
     const f = data?.files.find((x) => x.path === aim.path && (aim.plate == null || x.plate === aim.plate));
     if (!f) return;
     wish.current = aim; if (view === 'projects') setView('folders');
@@ -115,7 +115,7 @@ export function Files() {
           {snap.folders.filter((d) => d.full).map((d) => <div key={d.id} className="warn any" role="status" style={{ marginBottom: 10 }}>{d.path}: {t('This folder holds more than 20,000 print files. The rest is not shown. Choose some of its subfolders instead.')}</div>)}
           {!!reading && <div className="dim" role="status" style={{ marginBottom: 10 }}>{t('Reading the shapes in your files: {} of {} done. Each file is read once, and again only when it changes.', data.files.length - reading, data.files.length)}</div>}
           {old > 0 && <div className="row warn" role="status" style={{ marginBottom: 10 }}>{old === 1 ? t('1 sliced file is out of date, because the file or the slicer\'s settings changed.') : t('{} sliced files are out of date, because the file or the slicer\'s settings changed.', old)} {data.slicer.names && <button type="button" className="btn" onClick={() => act('slice_old', { printer: p?.id }, t('{} gets the changed files', data.slicer.name)).then(asked)}>{old === 1 ? t('Slice it again') : t('Slice them again')}</button>}</div>}
-          <div className="split"><div>{view === 'projects' ? <Projects all={data.projects} files={data.files} slicer={data.slicer} fit={fit} find={find} chosen={current ? keyOf(current) : ''} pick={(f) => setChosen(keyOf(f))} wish={project} asked={asked} /> : <><div className="scroll"><table className="t tree" ref={list} onKeyDown={step} style={{ minWidth: fit ? 810 : 660 }}>
+          <div className="split"><div>{view === 'projects' ? <Projects all={data.projects} files={data.files} slicer={data.slicer} fit={fit} find={find} chosen={current ? keyOf(current) : ''} pick={(f) => setChosen(keyOf(f))} wish={project} fresh={fresh} asked={asked} /> : <><div className="scroll"><table className="t tree" ref={list} onKeyDown={step} style={{ minWidth: fit ? 810 : 660 }}>
             <thead><tr><th scope="col">{t('File')}</th><th scope="col" className="n">{t('Needs')}</th><th scope="col" className="n">{t('Time')}</th><th scope="col">{t('Sliced')}</th><th scope="col">{t('Last modified')}</th>{fit && <th scope="col">{t('On this spool')}</th>}</tr></thead>
             <tbody>{view !== 'folders' ? flat.slice(0, SHOWN).map((f) => <Row key={keyOf(f)} fit={fit} f={f} on={f === current} pick={() => setChosen(keyOf(f))} />) : lines.slice(0, SHOWN).map((l) => {
               const guides = l.guides.map((g, i) => <span key={i} className={`guide ${g}`} aria-hidden="true" />);

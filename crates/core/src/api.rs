@@ -18,7 +18,7 @@ use std::time::Duration;
 const SETTINGS: [&str; 11] = ["updates", "low", "language", "notify", "fw_check", "camera", "slice_close", "theme", "custom", "on_close", "warned_reel"];
 
 /// Questions that change nothing.
-const READS: [&str; 39] = ["file_place", "backup_list", "backup_folder", "backup_seen", "feedback_page", "update_look", "update_seen", "update_notes", "update_page", "update_install", "fitting", "report", "report_page", "trace", "plate_look", "plate_sides", "plate_open", "snapshot", "language", "files", "history", "temperatures", "events", "picture", "preview", "tune", "options", "presets", "layers", "layer", "layers_close", "filaments", "machines", "targets", "print_check", "care", "ledger", "search", "log_folder"];
+const READS: [&str; 40] = ["file_place", "project_list", "backup_list", "backup_folder", "backup_seen", "feedback_page", "update_look", "update_seen", "update_notes", "update_page", "update_install", "fitting", "report", "report_page", "trace", "plate_look", "plate_sides", "plate_open", "snapshot", "language", "files", "history", "temperatures", "events", "picture", "preview", "tune", "options", "presets", "layers", "layer", "layers_close", "filaments", "machines", "targets", "print_check", "care", "ledger", "search", "log_folder"];
 
 fn text(a: &Value, k: &str) -> Res<String> {
     let s = a[k].as_str().unwrap_or("").trim();

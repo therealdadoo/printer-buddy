@@ -201,7 +201,7 @@ export function App() {
 
   const live = snap.printers.filter((p) => p.on).length, due = snap.printers.reduce((n, p) => n + p.care, 0);
   const u = snap.update, news = u.new && !u.new.skipped ? t('{} is out', u.new.version) : u.from ? t('Updated') : u.problem && !updating ? t('Update failed') : '';
-  const show: Ctx['show'] = (path, more) => { setAim({ path, ...more }); go('Files'); }, showProject = (project: number) => { setAim({ project }); go('Files'); };
+  const show: Ctx['show'] = (path, more) => { setAim({ path, ...more }); go('Files'); }, showProject = (project: number, fresh = false) => { setAim({ project, fresh }); go('Files'); };
   const ctx: Ctx = { said: reply, snap, printer, pick, spool, pickSpool, go, act, say, ledger, setLedger, weighing: !!weigh[screen], setWeighing: (on, where = screen) => setWeigh((w) => ({ ...w, [where]: on })), aim, show, showProject, adding, setAdding, report: () => setReporting(true), backup: () => setBacking(true) };
   return <Context.Provider value={ctx}>
     <div className="tm">
