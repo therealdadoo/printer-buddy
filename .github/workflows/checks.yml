@@ -66,6 +66,21 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.66.1
           npx playwright install --with-deps chromium
+      - name: The font of a desktop
+        # Without one, the text falls back to DejaVu Sans, which is much wider than what people have, and lines break.
+        run: |
+          sudo apt-get install -qy fonts-ubuntu fontconfig > /dev/null
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'END'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong"><family>system-ui</family><prefer><family>Ubuntu Sans</family><family>Ubuntu</family></prefer></alias>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>Ubuntu Sans</family><family>Ubuntu</family></prefer></alias>
+          </fontconfig>
+          END
+          fc-cache -f
+          for f in system-ui sans-serif; do fc-match "$f" family | tee /dev/stderr | grep -q Ubuntu; done
       - name: Every part of the interface
         working-directory: app
         run: |
