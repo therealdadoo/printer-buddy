@@ -47,6 +47,38 @@ jobs:
           node tree.test.mjs
       - name: Core and printers
         run: cargo test --locked -p buddy-core -p buddy-recorder
+  interface:
+    # Drives the real interface against the real core and simulated printers. Linux only: its stand-ins for slicers are shell scripts.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          cargo build --locked -p buddy-core --example devserver
+          cd app
+          npm ci --ignore-scripts
+          npm run build
+      - name: Browser
+        working-directory: app
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Every part of the interface
+        working-directory: app
+        run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
+          node test.mjs "$RUNNER_TEMP/pictures"
+      - name: Keep the pictures of a failure
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: interface-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 7
   linux:
     # The packages for Linux, as a release builds them: does the app install and open?
     if: github.event_name != 'schedule'
