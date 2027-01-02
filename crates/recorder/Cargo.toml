@@ -15,7 +15,7 @@ dirs = "6"
 if-addrs = "0.13"
 md5 = "0.8"
 flate2 = "1"
-base64 = "0.22"
+base64 = "0.23"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 ring = "0.17"
 zip = { version = "9", default-features = false, features = ["deflate"] }
