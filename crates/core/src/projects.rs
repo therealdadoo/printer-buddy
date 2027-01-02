@@ -273,6 +273,8 @@ impl Engine {
     /// Changes to projects. None if `name` is not one of them.
     pub(crate) fn project_call(&self, name: &str, a: &Value, t: Ms) -> Option<Res<Value>> {
         Some(match name {
+            // For a menu: every project, and whether the file is in it.
+            "project_list" => self.projects().map(|all| all.iter().map(|p| json!({"id": p.id, "name": p.name, "has": part_at(p, a).is_ok()})).collect()),
             "project_add" => self.project_add(a, t),
             "project_files" => self.project(a).and_then(|p| self.take_in(p, a, t)),
             "project_name" => self.project(a).and_then(|p| Ok(Project { name: self.project_name(a, Some(p.id))?, ..p })).and_then(|p| self.keep(&p)).map(|()| Value::Null),

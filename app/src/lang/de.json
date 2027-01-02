@@ -76,6 +76,7 @@
 "Add the folders where you keep your models and sliced files. The app then shows what each one looks like, what it needs, and what fits on the loaded spool.": "Fügen Sie die Ordner hinzu, in denen Ihre Modelle und gesliceten Dateien liegen. Die App zeigt dann, wie jede Datei aussieht, was sie braucht und was auf die geladene Spule passt.",
 "Add to a project": "Zu einem Projekt hinzufügen",
 "Add to a project...": "Zu einem Projekt hinzufügen...",
+"Add to or remove from a project...": "Zu einem Projekt hinzufügen oder daraus entfernen...",
 "Add {}": "{} hinzufügen",
 "Add {} files": "{} Dateien hinzufügen",
 "Add {} x {}": "{} x {} hinzufügen",

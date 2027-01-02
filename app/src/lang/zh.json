@@ -76,6 +76,7 @@
 "Add the folders where you keep your models and sliced files. The app then shows what each one looks like, what it needs, and what fits on the loaded spool.": "请添加存放模型和已切片文件的文件夹。应用会显示每个文件的外观、所需耗材，以及已装的耗材是否够用。",
 "Add to a project": "添加到项目",
 "Add to a project...": "添加到项目...",
+"Add to or remove from a project...": "添加到项目或从中移除...",
 "Add {}": "添加 {}",
 "Add {} files": "添加 {} 个文件",
 "Add {} x {}": "添加 {} 卷 {}",

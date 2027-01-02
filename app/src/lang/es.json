@@ -76,6 +76,7 @@
 "Add the folders where you keep your models and sliced files. The app then shows what each one looks like, what it needs, and what fits on the loaded spool.": "Añada las carpetas donde guarda sus modelos y archivos laminados. La aplicación muestra entonces qué aspecto tiene cada uno, qué necesita y qué cabe en la bobina cargada.",
 "Add to a project": "Añadir a un proyecto",
 "Add to a project...": "Añadir a un proyecto...",
+"Add to or remove from a project...": "Añadir a un proyecto o quitar de él...",
 "Add {}": "Añadir {}",
 "Add {} files": "Añadir {} archivos",
 "Add {} x {}": "Añadir {} x {}",

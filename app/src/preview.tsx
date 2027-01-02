@@ -7,6 +7,7 @@ import { grams, span, stamp } from './format';
 import { Bench } from './bench';
 import { canLie } from './plate';
 import { AddTo } from './projects';
+import { fileMenu } from './menu';
 import { t, tr } from './i18n';
 
 export const keyOf = (f: FileRow) => `${f.folder}|${f.path}|${f.plate}`;
@@ -165,7 +166,7 @@ export function Preview({ f, projects, slicer, asked, beat, lay }: { f: FileRow;
   };
   const { got, bad } = seen.key === key ? seen : { got: undefined, bad: undefined };
   return <aside className="view" aria-label={t('Preview')}>
-    <div className={got?.turns ? 'stage turns' : 'stage'} tabIndex={got?.turns ? 0 : undefined} role={got?.turns ? 'application' : undefined} aria-label={got?.turns ? t('Model. Turn it with the arrow keys.') : undefined}
+    <div {...fileMenu(f)} className={got?.turns ? 'stage turns' : 'stage'} tabIndex={got?.turns ? 0 : undefined} role={got?.turns ? 'application' : undefined} aria-label={got?.turns ? t('Model. Turn it with the arrow keys.') : undefined}
       onPointerDown={(e) => { drag.current = [e.clientX, e.clientY]; e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerMove={(e) => { const d = drag.current; if (d) { drag.current = [e.clientX, e.clientY]; turn(e.clientX - d[0], e.clientY - d[1], QUICK); } }}
       onPointerUp={() => { drag.current = null; if (got?.turns) draw(BIG); }} onPointerCancel={() => { drag.current = null; }}
@@ -174,7 +175,7 @@ export function Preview({ f, projects, slicer, asked, beat, lay }: { f: FileRow;
       {got?.picture ? <img src={got.picture} alt={t('Preview of {}', f.name)} draggable={false} /> : <span className="dim">{bad ?? (got ? t('This file has no picture in it.') : t('Opening the file...'))}</span>}
     </div>
     <div className="dim hint">{got?.turns ? t('Drag to turn it. Double-click to reset.') : got?.picture ? t('Picture saved by the slicer.') : ' '}</div>
-    <h3 className="any">{f.name}</h3>
+    <h3 className="any" {...fileMenu(f)}>{f.name}</h3>
     <dl>
       <dt>{t('Needs')}</dt><dd className="fil">{f.need == null ? t('not known') : about(f, grams(f.need, f.need < 10 ? 1 : 0))}</dd>
       <dt>{t('Time')}</dt><dd>{f.time ? about(f, span(f.time)) : t('not known')}</dd>

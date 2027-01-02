@@ -1,19 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { invoke } from '@tauri-apps/api/core';
-import { inApp, type FileRow } from './api';
+import { call, inApp, type FileRow, type ProjectFile } from './api';
 import { useApp, type Screen } from './ctx';
 import { t, tr } from './i18n';
+import { asPart } from './projects';
 
 /** What was clicked. It hangs on the element as text, so that one listener can serve every list. */
-type About = { file: Pick<FileRow, 'path' | 'plate' | 'name' | 'slices' | 'sliced' | 'slicing' | 'ready'> & { own: boolean } } | { spool: number } | { printer: number } | { project: number; name: string };
+type About = { file: Pick<FileRow, 'path' | 'plate' | 'name' | 'slices' | 'sliced' | 'slicing' | 'ready'> & { own: boolean; /** Only a project still knows it. */ lost?: boolean } } | { spool: number } | { printer: number } | { project: number; name: string };
 const mark = (a: About) => ({ 'data-menu': JSON.stringify(a) });
 export const fileMenu = ({ path, plate, name, slices, sliced, slicing, ready, set }: FileRow) => mark({ file: { path, plate, name, slices, sliced, slicing, ready, own: !!set } });
+export const lostMenu = ({ path, plate, name }: ProjectFile) => mark({ file: { path, plate, name, slices: false, sliced: '', slicing: '', ready: false, own: false, lost: true } });
 export const spoolMenu = (spool: number) => mark({ spool });
 export const printerMenu = (printer: number) => mark({ printer });
 export const projectMenu = (project: number, name: string) => mark({ project, name });
 
-interface Item { text: string; run: () => void; k?: string }
+interface Item { text: string; run: () => void; k?: string; /** Can be on or off. */ on?: boolean; /** Shows other entries in place of these; none if `run` has done it all. */ next?: () => Promise<Item[][] | null> }
 /** Groups of entries, with a line between them. */
 type Groups = (Item | false | undefined | '' | null)[][];
 
@@ -29,11 +31,27 @@ export function RightClick({ screen, more }: { screen: Screen; /** What fits eve
     const { snap, printer: p, act, go, pick, pickSpool, setWeighing, show, showProject, say } = app;
     const copy = (text: string): Item => ({ text: t('Copy the name'), run: () => { navigator.clipboard.writeText(text).then(() => say(t('Copied: {}', text)), (e) => say(String(e), true)); } });
     if (a && 'file' in a) {
+      const projects: Item = { text: t('Add to or remove from a project...'), run: () => {}, next: async () => {
+        const f = a.file, all = await call<{ id: number; name: string; has: boolean }[]>('project_list', { path: f.path, plate: f.plate });
+        // It is named after the file, and the projects page asks for a better name.
+        const create = async () => {
+          const stem = [...f.name.replace(/(\.gcode)?\.[a-z0-9]+$/i, '').trim()].slice(0, 56).join('').trim() || f.name.slice(0, 56), taken = new Set(all.map((p) => p.name.toLowerCase()));
+          let name = stem; for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${stem} ${n}`;
+          const id = await act<number>('project_add', { name, files: [asPart(f)] }, t('{} is in {} now', f.name, name));
+          if (id !== undefined) showProject(id, true);
+        };
+        if (!all.length && !f.lost) { create(); return null; }
+        return [all.filter((p) => p.has || !f.lost).map((p) => ({ text: p.name, on: p.has, run: () => p.has
+          ? act('project_drop', { project: p.id, path: f.path, plate: f.plate }, t('{} is no longer in {}', f.name, p.name))
+          : act('project_files', { project: p.id, files: [asPart(f)] }, t('{} is in {} now', f.name, p.name)) })), f.lost ? [] : [{ text: t('A new project...'), run: create }]];
+      } };
+      if (a.file.lost) return [a.file.name, [[projects], [copy(a.file.name)]]];
       const f = a.file, s = snap.slicers.find((x) => !x.problem && (!p || x.for.includes(p.name)));
       return [f.name, [
         [f.ready && p && !p.sending && { text: t('Print on {}...', p.name), run: () => show(f.path, { plate: f.plate, print: true }) },
           f.slices && !f.slicing && f.sliced !== 'yes' && s && { text: t('Get exact numbers'), run: () => act('slice', { printer: p?.id, path: f.path }, t('{} gets {}', s.name, f.name)) },
           s && { text: t('Open in {}', s.name), run: () => act<string | null>('open_slicer', { printer: p?.id, path: f.path }, (note) => (note ? tr(note) : t('{} opens {}', s.name, f.name))) }],
+        [projects],
         [screen !== 'Files' && { text: t('Show under Files'), run: () => show(f.path, { plate: f.plate }) },
           inApp && !f.own && { text: t('Show in its folder'), run: () => { invoke('reveal', { path: f.path }).catch((e) => say(String(e), true)); } },
           copy(f.name)]]];
@@ -87,6 +105,12 @@ export function RightClick({ screen, more }: { screen: Screen; /** What fits eve
   if (!open) return null;
 
   const shut = () => { setOpen(null); open.from?.focus({ preventScroll: true }); };
+  const choose = (x: Item) => {
+    if (!x.next) { shut(); x.run(); return; }
+    const fail = (e: unknown) => { setOpen(null); app.say(String(e), true); };
+    // Whoever has closed the menu meanwhile does not get it back.
+    x.next().then((groups) => { const left = groups?.filter((g) => g.length); setOpen((now) => (now !== open ? now : left?.length ? { ...open, groups: left } : null)); }, fail);
+  };
   const key = (e: KeyboardEvent) => {
     // The keys of the page rest while the menu is open.
     e.stopPropagation();
@@ -97,6 +121,6 @@ export function RightClick({ screen, more }: { screen: Screen; /** What fits eve
   };
   return createPortal(<div className="menu" role="menu" aria-label={open.title || t('Menu')} tabIndex={-1} ref={box} onKeyDown={key}>
     {open.title && <div className="of one" aria-hidden="true">{open.title}</div>}
-    {open.groups.map((g, n) => <div key={n} role="group">{g.map((x) => <button type="button" role="menuitem" key={x.text} tabIndex={-1} onPointerMove={(e) => e.currentTarget.focus({ preventScroll: true })} onClick={() => { shut(); x.run(); }}><span>{x.text}</span>{x.k && <kbd aria-hidden="true">{x.k}</kbd>}</button>)}</div>)}
+    {open.groups.map((g, n) => <div key={n} role="group">{g.map((x) => <button type="button" role={x.on == null ? 'menuitem' : 'menuitemcheckbox'} aria-checked={x.on} aria-haspopup={x.next && 'menu'} key={`${x.on == null} ${x.text}`} tabIndex={-1} onPointerMove={(e) => e.currentTarget.focus({ preventScroll: true })} onClick={() => choose(x)}><span>{x.text}</span>{x.on && <span aria-hidden="true">✓</span>}{x.k && <kbd aria-hidden="true">{x.k}</kbd>}</button>)}</div>)}
   </div>, open.into);
 }

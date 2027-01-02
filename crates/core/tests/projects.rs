@@ -55,6 +55,10 @@ fn a_project_says_what_to_print_and_counts_what_was_printed() {
     call("project_name", json!({"project": id, "name": "Lamp"})).unwrap();
     let project = || call("files", json!({"printer": p})).unwrap()["projects"][0].clone();
     let v = project();
+    // The menu of a file asks which projects there are, and which of them have it.
+    let has = |n: &str, plate: &str| call("project_list", json!({"path": at(n), "plate": plate})).unwrap();
+    assert_eq!(has("part.gcode", ""), json!([{"id": id, "name": "Lamp", "has": true}]));
+    assert_eq!((&has("giant.stl", "")[0]["has"], &has("part.gcode", "2")[0]["has"]), (&json!(false), &json!(false)));
     let part = |v: &Value, n: usize| (v["files"][n]["name"].as_str().unwrap().to_string(), v["files"][n]["count"].as_u64().unwrap(), v["files"][n]["done"].as_u64().unwrap());
     assert_eq!((v["name"].as_str(), v["count"].as_u64(), v["done"].as_u64()), (Some("Lamp"), Some(7), Some(0)));
     assert_eq!(part(&v, 0), ("part.gcode".into(), 3, 0));

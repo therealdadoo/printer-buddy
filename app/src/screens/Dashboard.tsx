@@ -10,7 +10,7 @@ import { useKept } from './Files';
 import { about } from '../preview';
 import { advised, Best, FitRow, partOf, sum } from '../projects';
 import { useLatest } from '../rows';
-import { printerMenu, projectMenu, spoolMenu } from '../menu';
+import { lostMenu, printerMenu, projectMenu, spoolMenu } from '../menu';
 import { t, tr } from '../i18n';
 
 export function Dashboard() {
@@ -205,7 +205,7 @@ function Next({ p }: { p: Printer }) {
         <Meter part={x.done / x.count} cls="plan" />
         {isOpen && <>{!why && <Best p={x} go={(f) => show(f.path)} />}
         {/* What is printed is left out, and what fits comes first. */}
-        {x.files.filter((f) => f.done < f.count).sort((a, b) => +!!tip.get(partOf(b)) - +!!tip.get(partOf(a)) || rank(a.row) - rank(b.row) || (b.row?.need ?? 0) - (a.row?.need ?? 0)).map((f) => f.row ? <FitRow key={partOf(f)} f={f.row} more={f.count - f.done} take={tip.get(partOf(f))} now={f.now} /> : <div key={partOf(f)} className="fit"><span className="thumb" /><span><span className="one">{f.name}</span><span className="warn">{t('no longer in your folders')}</span></span></div>)}</>}
+        {x.files.filter((f) => f.done < f.count).sort((a, b) => +!!tip.get(partOf(b)) - +!!tip.get(partOf(a)) || rank(a.row) - rank(b.row) || (b.row?.need ?? 0) - (a.row?.need ?? 0)).map((f) => f.row ? <FitRow key={partOf(f)} f={f.row} more={f.count - f.done} take={tip.get(partOf(f))} now={f.now} /> : <div key={partOf(f)} {...lostMenu(f)} className="fit"><span className="thumb" /><span><span className="one">{f.name}</span><span className="warn">{t('no longer in your folders')}</span></span></div>)}</>}
       </section>; })}</div>)}
   </Panel>;
 }
