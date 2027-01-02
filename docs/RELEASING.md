@@ -33,7 +33,7 @@ Copies made before step 2 have no address. Their users install the first public 
 3. Security: run `cargo audit`, and `npm audit` in `app`. Run `python3 tools/third_party.py`. Did anything new that reads files or messages from outside get limits
    and a test with harmful input?
 4. Run the tests, then `python3 tools/release.py check`, and commit.
-5. Push the commit to `main`. On GitHub, open Actions > Release > "Run workflow", and choose `main`. (Or push a tag:
+5. Push the commit to `main`, and wait until all checks have passed for it, also `interface`. On GitHub, open Actions > Release > "Run workflow", and choose `main`. (Or push a tag:
    `git tag v0.3.0`.) `.github/workflows/release.yml` builds, signs and checks the installer for Windows and the packages for
    Linux, opens the installed app on clean systems (Windows, and two versions of Ubuntu), and makes a **draft** on the page of releases. GitHub makes the tag when the draft is published.
 6. Load the installer and a package from the draft and try them. Then press "Publish release". From then on the app finds it.
