@@ -91,6 +91,9 @@ The interface speaks English, German, Spanish, French and Simplified Chinese. Th
     npx tauri build --target x86_64-pc-windows-gnu            # installer for Windows; needs mingw-w64 and NSIS
     npx tauri build                                           # on Linux: .deb, .rpm and AppImage
 
+The interface test needs `playwright` with its Chromium, and Linux: its stand-ins for slicers are shell scripts. `.github/workflows/checks.yml` shows how to
+set it up, and runs it at every pull request and every push to `main`.
+
 Do not build the installer with Rust 1.101.0 on Ubuntu 24.04: [that pair makes a program that ends at once](https://github.com/rust-lang/rust/issues/168322).
 Use the version that `.github/workflows/release.yml` names. `tools/opens.ps1` tries a finished installer on a Windows that can be thrown away, and `tools/opens.sh` does the same with a package for Linux.
 
