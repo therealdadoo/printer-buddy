@@ -31,7 +31,7 @@ secret-service = { version = "6", features = ["crypto-rust"] }
 
 [dev-dependencies]
 bytes = "1"
-rumqttc = { version = "0.24", default-features = false }
+rumqttc = { version = "0.25", default-features = false }
 tempfile = "3"
 md5 = "0.8"
 minisign-verify = "0.3"
