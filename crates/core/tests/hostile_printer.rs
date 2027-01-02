@@ -82,10 +82,10 @@ fn mqtt(next: impl Fn(u64) -> Option<String> + Send + Sync + 'static) -> (u16, A
 
 fn app(ports: Ports) -> (Arc<App>, tempfile::TempDir) {
     let d = tempfile::tempdir().unwrap();
-    let a = App::start(d.path(), ports).unwrap();
+    let a = App::start_in_folder(d.path(), ports).unwrap();
     a.engine().led.db.execute("INSERT INTO printers(name,host,serial,model,needs_code,added,link) VALUES('CC2','127.0.0.1','SN1','m',0,1,1)", []).unwrap();
     drop(a);
-    let a = App::start(d.path(), ports).unwrap();
+    let a = App::start_in_folder(d.path(), ports).unwrap();
     (a, d)
 }
 
@@ -197,9 +197,9 @@ fn answer(s: &mut TcpStream, code: u16, v: &Value) {
 fn with_klipper(port: u16) -> (Arc<App>, tempfile::TempDir) {
     let d = tempfile::tempdir().unwrap();
     let p = ports(1);
-    drop(App::start(d.path(), p).unwrap());
+    drop(App::start_in_folder(d.path(), p).unwrap());
     rusqlite::Connection::open(d.path().join("buddy.db")).unwrap().execute("INSERT INTO printers(name,host,serial,model,needs_code,added,link,kind) VALUES('K',?1,'K1','m',0,1,1,'klipper')", [format!("127.0.0.1:{port}")]).unwrap();
-    (App::start(d.path(), p).unwrap(), d)
+    (App::start_in_folder(d.path(), p).unwrap(), d)
 }
 
 /// It is ready whenever that is asked, and refuses everything else.

@@ -31,7 +31,7 @@ fn settings_presets_and_layers() {
     std::env::set_var("PRINTER_BUDDY_SLICER_DATA", &sl);
     std::thread::sleep(Duration::from_millis(3100));
 
-    let app = App::start(dir.path().join("data").as_path(), Default::default()).unwrap();
+    let app = App::start_in_folder(dir.path().join("data").as_path(), Default::default()).unwrap();
     app.call("set_slicer", &json!({"path": exe})).unwrap();
     app.call("add_folder", &json!({"path": prints})).unwrap();
     let path = |n: &str| json!(prints.join(n));

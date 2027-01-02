@@ -21,7 +21,7 @@ fn setup() -> (Octoprint, Arc<App>, tempfile::TempDir) {
 
 fn open(dir: &std::path::Path) -> Arc<App> {
     // No Centauri Carbon 2 is there.
-    App::start(dir, Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap()
+    App::start_in_folder(dir, Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap()
 }
 
 fn add(app: &Arc<App>, o: &Octoprint) -> Value {

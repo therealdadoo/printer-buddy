@@ -36,7 +36,7 @@ fn a_file_stays_in_step_with_the_slicer() {
     std::thread::sleep(Duration::from_millis(3100));
 
     std::env::set_var("PRINTER_BUDDY_SLICER_DATA", &sl);
-    let start = || App::start(dir.path().join("data").as_path(), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
+    let start = || App::start_in_folder(dir.path().join("data").as_path(), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
     let mut app = start();
     app.call("set_slicer", &json!({"path": exe})).unwrap();
     app.call("add_folder", &json!({"path": prints.path()})).unwrap();

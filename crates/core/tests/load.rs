@@ -89,7 +89,7 @@ fn much_of_everything() {
         l.db.execute("UPDATE jobs SET live=1, data=json_set(data,'$.ended',null) WHERE uuid='one'", []).unwrap();
     }
     let base = mb();
-    let app = timed("start", 1, || App::start(&data, PORTS).unwrap());
+    let app = timed("start", 1, || App::start_in_folder(&data, PORTS).unwrap());
     app.call("add_folder", &json!({"path": prints})).unwrap();
     let t = Instant::now();
     while app.call("snapshot", &json!({})).unwrap()["folders"][0]["files"] != 20_000 {
@@ -193,7 +193,7 @@ fn no_file_is_forgotten_while_others_are_read() {
     let prints = d.path().join("prints");
     std::fs::create_dir_all(&prints).unwrap();
     for n in 0..400 { std::fs::write(prints.join(format!("part {n}.stl")), buddy_core::model::cube(5.0 + n as f32 / 10.0)).unwrap() }
-    let app = App::start(&d.path().join("data"), PORTS).unwrap();
+    let app = App::start_in_folder(&d.path().join("data"), PORTS).unwrap();
     app.call("add_folder", &json!({"path": prints})).unwrap();
     let count = || { let v = app.call("files", &json!({})).unwrap(); let f = v["files"].as_array().unwrap().clone(); (f.len(), f.iter().filter(|f| f["picture"] == true).count()) };
     let t = Instant::now();
@@ -232,7 +232,7 @@ fn large_projects() {
         l.db.execute("INSERT INTO printers(name,host,serial,model,needs_code,added,link) VALUES('CC2','127.0.0.1','SN1','Centauri Carbon 2',0,1,0)", []).unwrap();
         l.add_spool(now, "Spool", "PLA", "#123456", 1000.0, Some(1000.0), None).unwrap();
     }
-    let app = App::start(&data, PORTS).unwrap();
+    let app = App::start_in_folder(&data, PORTS).unwrap();
     app.call("add_folder", &json!({"path": prints})).unwrap();
     let t = Instant::now();
     while app.call("snapshot", &json!({})).unwrap()["folders"][0]["files"] != 20_000 {
@@ -277,7 +277,7 @@ fn large_projects() {
             l.add_job(&mut j).unwrap();
         }
     }
-    let app = timed("start with 2,000 prints to count", 1, || App::start(&data, PORTS).unwrap());
+    let app = timed("start with 2,000 prints to count", 1, || App::start_in_folder(&data, PORTS).unwrap());
     let (t, mut slow) = (Instant::now(), Duration::ZERO);
     let look = rusqlite::Connection::open_with_flags(data.join("buddy.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let counted = || look.query_row("SELECT count(*) FROM counted", [], |r| r.get::<_, i64>(0)).unwrap();

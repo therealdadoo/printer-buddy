@@ -17,7 +17,7 @@ fn setup() -> (Klipper, Arc<App>, tempfile::TempDir) {
     let k = Klipper::start("127.0.0.1");
     let dir = tempfile::tempdir().unwrap();
     // No Centauri Carbon 2 is there.
-    let app = App::start(dir.path(), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
+    let app = App::start_in_folder(dir.path(), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
     (k, app, dir)
 }
 
@@ -84,7 +84,7 @@ fn a_print_that_ended_while_the_app_was_closed_is_added_from_the_history() {
     app.stop();
     drop(app);
     printing.join().unwrap();
-    let app = App::start(dir.path(), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
+    let app = App::start_in_folder(dir.path(), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
     let v = wait(&app, "the missed end", |v| v["printers"][0]["state"] == "ready" && v["printers"][0]["job"].is_null() && left(v) < 1000.0);
     assert!(((1000.0 - left(&v)) / G - 10.0).abs() < 0.01, "{}", left(&v));
     // The print from before the spool was added belongs to the history only.

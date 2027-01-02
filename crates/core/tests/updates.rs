@@ -43,7 +43,7 @@ fn wait(app: &Arc<App>, what: &str, f: impl Fn(&Value) -> bool) -> Value {
 }
 
 fn start(dir: &std::path::Path) -> (Arc<App>, bool, Arc<Mutex<Vec<String>>>) {
-    let app = App::start(dir, Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
+    let app = App::start_in_folder(dir, Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
     let said: Arc<Mutex<Vec<String>>> = Default::default();
     let s = said.clone();
     let _ = app.tell.set(Box::new(move |t| s.lock().unwrap().push(t.into())));

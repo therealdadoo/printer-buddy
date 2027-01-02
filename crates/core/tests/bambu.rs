@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 const G: f64 = 0.029_825_7;
 
 fn open(dir: &std::path::Path) -> Arc<App> {
-    App::start(dir, Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap()
+    App::start_in_folder(dir, Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap()
 }
 
 fn add(app: &Arc<App>, p: &Bambu) -> Value {

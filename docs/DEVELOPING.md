@@ -27,6 +27,8 @@ the Dashboard shows it, and off afterwards (`crates/core/src/camera.rs`). It kee
 `%LOCALAPPDATA%\io.github.printer-buddy` on Windows and `~/.local/share/io.github.printer-buddy` on Linux. Access codes are in Windows
 Credential Manager, or in the keyring of the desktop on Linux (`crates/core/src/secrets.rs`). Without a keyring they are in `codes.json`
 in the data folder, which only the user can read.
+Tests and simulated printers start the app with `App::start_in_folder`, which always uses that file: a made-up code has no place
+among the user's passwords, and the next test would find it there.
 
 ## Projects
 

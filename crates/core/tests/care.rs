@@ -17,7 +17,7 @@ fn setup() -> (sim::Sim, Arc<App>, tempfile::TempDir) {
     let t = now() / 1000;
     s.add_past("old", "old.gcode", t - 50 * 3600, t - 20 * 3600, 1);
     let dir = tempfile::tempdir().unwrap();
-    let app = App::start(dir.path(), Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
+    let app = App::start_in_folder(dir.path(), Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
     app.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
     wait(&app, |v| v["first"].is_number() && v["blocked"].is_null() && v["disk"].is_array());
     (s, app, dir)

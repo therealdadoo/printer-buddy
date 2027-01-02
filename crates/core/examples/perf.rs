@@ -36,7 +36,7 @@ fn main() {
     }
     let data = dir.path().join("data");
     let ports = Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 };
-    let app = App::start(&data, ports).unwrap();
+    let app = App::start_in_folder(&data, ports).unwrap();
     for i in 0..SPOOLS {
         app.call("add_spool", &json!({"name": format!("PLA {i}"), "material": "PLA", "color": format!("#{:06x}", i % 9 * 1000), "nominal": 1000, "left": "new", "reel": 150})).unwrap();
     }
@@ -59,7 +59,7 @@ fn main() {
         c.execute_batch("COMMIT").unwrap();
     }
     let t = Instant::now();
-    let app = App::start(&data, ports).unwrap();
+    let app = App::start_in_folder(&data, ports).unwrap();
     println!("start                     {:8.1} ms", t.elapsed().as_secs_f64() * 1000.0);
     let t = Instant::now();
     app.call("add_folder", &json!({"path": prints.to_string_lossy(), "deep": true})).unwrap();

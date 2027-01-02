@@ -28,7 +28,7 @@ fn a_plate_is_put_together_sliced_and_made_again() {
     std::env::set_var("PRINTER_BUDDY_SLICER_DATA", &sl);
     std::thread::sleep(Duration::from_millis(1600));
 
-    let app = App::start(&data, Default::default()).unwrap();
+    let app = App::start_in_folder(&data, Default::default()).unwrap();
     app.call("set_slicer", &json!({"path": exe})).unwrap();
     app.call("add_folder", &json!({"path": prints})).unwrap();
     let list = || app.call("files", &json!({})).unwrap()["files"].as_array().unwrap().clone();
@@ -108,7 +108,7 @@ fn a_plate_is_put_together_sliced_and_made_again() {
     app.stop();
     drop(app);
     std::fs::remove_file(&path).unwrap();
-    let app = App::start(&data, Default::default()).unwrap();
+    let app = App::start_in_folder(&data, Default::default()).unwrap();
     let there = || app.call("files", &json!({})).unwrap()["files"].as_array().unwrap().iter().any(|r| r["path"] == path);
     until("the plate after the start", &|| Path::new(&path).is_file() && there());
     app.call("plate_remove", &json!({"path": path})).unwrap();

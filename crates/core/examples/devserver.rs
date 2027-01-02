@@ -213,7 +213,7 @@ fn main() {
             let _ = std::fs::remove_file(&run);
         }
     });
-    let app = App::start(&dir, Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
+    let app = App::start_in_folder(&dir, Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
     // New versions come from the file "updates", as soon as it is there: the version, what goes wrong, what is new.
     let (a, news) = (app.clone(), dir.join("updates"));
     std::thread::spawn(move || {

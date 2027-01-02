@@ -24,7 +24,7 @@ fn a_project_says_what_to_print_and_counts_what_was_printed() {
     std::fs::write(at("hood.gcode"), sim::gcode(300) + &line.replace("PLA", "ABS")).unwrap();
     std::fs::write(at("cube.stl"), buddy_core::model::cube(40.0)).unwrap();
     std::fs::write(at("giant.stl"), buddy_core::model::cube(200.0)).unwrap();
-    let app = App::start(&dir.path().join("data"), Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
+    let app = App::start_in_folder(&dir.path().join("data"), Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
     let call = |n: &str, a: Value| app.call(n, &a);
     let until = |what: &str, f: &dyn Fn() -> bool| {
         let t = Instant::now();
@@ -129,7 +129,7 @@ fn a_project_says_what_to_print_and_counts_what_was_printed() {
 
     // It is all there after a restart, and what was counted stays counted.
     app.stop();
-    let app = App::start(&dir.path().join("data"), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
+    let app = App::start_in_folder(&dir.path().join("data"), Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap();
     let v = app.call("files", &json!({"printer": p})).unwrap()["projects"][0].clone();
     assert_eq!((v["name"].as_str(), part(&v, 0).2), (Some("Lamp"), 3));
     let text = app.call("report", &json!({})).unwrap()["text"].as_str().unwrap().to_string();

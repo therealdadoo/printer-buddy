@@ -90,6 +90,15 @@ pub fn now() -> Ms {
 
 impl App {
     pub fn start(dir: &Path, ports: Ports) -> Res<Arc<App>> {
+        Self::start_with(dir, ports, Secrets::new(dir))
+    }
+
+    /// As `start`, but the access codes stay in `dir` too: for tests and simulated printers.
+    pub fn start_in_folder(dir: &Path, ports: Ports) -> Res<Arc<App>> {
+        Self::start_with(dir, ports, Secrets::in_folder(dir))
+    }
+
+    fn start_with(dir: &Path, ports: Ports, secrets: Secrets) -> Res<Arc<App>> {
         std::fs::create_dir_all(dir).map_err(|e| format!("{} cannot be created: {e}", dir.display()))?;
         crate::trace::open(&dir.join("logs"));
         let (led, backups) = crate::backup::open_data(dir)?;
@@ -97,7 +106,7 @@ impl App {
         engine.ready = dir.join("ready");
         engine.projects = dir.join("projects");
         engine.plates = dir.join("plates");
-        let app = Arc::new(App { engine: Mutex::new(engine), secrets: Secrets::new(dir), ports, dir: dir.into(), links: Default::default(), rescan: Default::default(), threads: Default::default(), look: Default::default(), bench: Default::default(), closing: Default::default(), opening: Default::default(), asks: Default::default(), models: Default::default(), feet: Default::default(), plating: Default::default(), known: Default::default(), open: Default::default(), updates: Default::default(), backups: Mutex::new(backups), tell: OnceLock::new(), cameras: Default::default() });
+        let app = Arc::new(App { engine: Mutex::new(engine), secrets, ports, dir: dir.into(), links: Default::default(), rescan: Default::default(), threads: Default::default(), look: Default::default(), bench: Default::default(), closing: Default::default(), opening: Default::default(), asks: Default::default(), models: Default::default(), feet: Default::default(), plating: Default::default(), known: Default::default(), open: Default::default(), updates: Default::default(), backups: Mutex::new(backups), tell: OnceLock::new(), cameras: Default::default() });
         app.tell_backup();
         // Taken out first: a loop over it would hold the lock that `link` needs.
         let printers = app.engine().printers()?;

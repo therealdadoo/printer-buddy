@@ -13,7 +13,7 @@ fn a_report_tells_what_is_needed_and_nothing_private() {
     let (data, prints) = (dir.path().join("data"), dir.path().join("Quilling patterns"));
     std::fs::create_dir_all(&prints).unwrap();
     std::fs::write(prints.join("Orchid stand (large).gcode"), "; filament_density: 1.24\nM83\n;LAYER_CHANGE\nG1 X1 Y1 E1000\n").unwrap();
-    let app = App::start(&data, Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
+    let app = App::start_in_folder(&data, Ports { mqtt: s.mqtt, http: s.http, camera: s.camera, discovery: s.udp }).unwrap();
     let call = |n: &str, a: serde_json::Value| app.call(n, &a);
     call("add_folder", json!({"path": prints})).unwrap();
     call("add_spool", json!({"name": "Zinnia red", "material": "PLA", "color": "#aa0000", "left": "new"})).unwrap();

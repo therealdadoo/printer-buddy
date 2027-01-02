@@ -322,7 +322,7 @@ mod tests {
     }
 
     fn start(dir: &Path) -> std::sync::Arc<App> {
-        App::start(dir, crate::app::Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap()
+        App::start_in_folder(dir, crate::app::Ports { mqtt: 1, http: 1, camera: 1, discovery: 1 }).unwrap()
     }
     fn spool(app: &std::sync::Arc<App>, name: &str) {
         app.call("add_spool", &json!({"name": name, "material": "PLA", "color": "#ffffff", "net": 1000.0})).unwrap();
@@ -407,7 +407,7 @@ mod tests {
         // Without any copy the app says what is wrong, and touches nothing.
         std::fs::remove_dir_all(folder(d.path())).unwrap();
         std::fs::write(d.path().join(DATA), vec![7; 9000]).unwrap();
-        assert!(App::start(d.path(), Default::default()).is_err());
+        assert!(App::start_in_folder(d.path(), Default::default()).is_err());
         assert_eq!(std::fs::read(d.path().join(DATA)).unwrap(), vec![7; 9000]);
     }
 

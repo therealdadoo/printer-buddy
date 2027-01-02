@@ -42,7 +42,7 @@ fn left(v: &Value, spool: usize) -> f64 {
 #[test]
 fn from_the_first_start_to_a_runout_and_a_restart() {
     let (s, ports, dir) = setup("secretcode");
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     let add = |code: &str| app.call("add_printer", &json!({"address": "127.0.0.1", "code": code}));
     assert!(add("").unwrap_err().contains("access code"));
     assert!(app.call("add_printer", &json!({"address": "nonsense"})).is_err());
@@ -73,7 +73,7 @@ fn from_the_first_start_to_a_runout_and_a_restart() {
     let before = left(&app.call("snapshot", &json!({})).unwrap(), 2);
     app.stop();
     drop(app);
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     let v = wait(&app, "a connection after the restart", |v| v["printers"][0]["state"] == "ready");
     assert_eq!(left(&v, 2), before);
 
@@ -88,22 +88,37 @@ fn from_the_first_start_to_a_runout_and_a_restart() {
     assert!(app.call("snapshot", &json!({})).unwrap()["printers"].as_array().unwrap().is_empty());
 }
 
+/// Two copies of the app know the same printer, like two tests beside each other. Neither gets the other's code.
+#[test]
+fn a_code_stays_in_its_data_folder() {
+    let (_one, ports, dir) = setup("secretcode");
+    let first = App::start_in_folder(dir.path(), ports).unwrap();
+    first.call("add_printer", &json!({"address": "127.0.0.1", "code": "secretcode"})).unwrap();
+    wait(&first, "a connection with its own code", |v| v["printers"][0]["state"] == "ready");
+    let (_two, ports, dir) = setup("123456");
+    let second = App::start_in_folder(dir.path(), ports).unwrap();
+    second.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
+    wait(&second, "a connection with the usual code", |v| v["printers"][0]["state"] == "ready");
+    second.stop();
+    first.stop();
+}
+
 /// The printer keeps the name of a program that ended without a goodbye, as an update makes it end.
 #[test]
 fn a_restart_takes_no_second_place_at_the_printer() {
     let (s, ports, dir) = setup("123456");
     s.room_for(1);
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     app.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
     wait(&app, "a connection", |v| v["printers"][0]["state"] == "ready");
     app.stop();
     drop(app);
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     // Known from the last time, before the printer has said anything.
     assert_eq!(app.call("snapshot", &json!({})).unwrap()["printers"][0]["camera"], true);
     wait(&app, "a connection after the restart", |v| v["printers"][0]["state"] == "ready");
     let other = tempfile::tempdir().unwrap();
-    let second = App::start(other.path(), ports).unwrap();
+    let second = App::start_in_folder(other.path(), ports).unwrap();
     second.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
     let v = wait(&second, "the reason", |v| v["printers"][0]["note"].to_string().contains("too many connections"));
     assert!(v["events"].to_string().contains("not connected: the printer has too many connections"), "{v:#}");
@@ -117,13 +132,13 @@ fn a_restart_does_not_wait_for_the_old_place() {
     for (answers, most) in [(true, 3), (false, 9)] {
         let (s, ports, dir) = setup("123456");
         s.hold_places(answers);
-        let app = App::start(dir.path(), ports).unwrap();
+        let app = App::start_in_folder(dir.path(), ports).unwrap();
         app.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
         wait(&app, "a connection", |v| v["printers"][0]["state"] == "ready");
         app.stop();
         drop(app);
         let start = Instant::now();
-        let app = App::start(dir.path(), ports).unwrap();
+        let app = App::start_in_folder(dir.path(), ports).unwrap();
         wait(&app, "a connection after the restart", |v| v["printers"][0]["state"] == "ready");
         assert!(start.elapsed() < Duration::from_secs(most), "{answers} {:?}", start.elapsed());
         app.stop();
@@ -140,7 +155,7 @@ fn folders_show_what_fits_on_the_loaded_spool() {
     write("other.gcode", 10, "; filament_type = ABS\n");
     std::fs::write(prints.path().join("gear.stl"), "x").unwrap();
     std::thread::sleep(Duration::from_millis(3100));
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     assert!(app.call("add_folder", &json!({"path": "relative"})).is_err());
     app.call("add_folder", &json!({"path": prints.path()})).unwrap();
     let p = app.call("add_printer", &json!({"address": "127.0.0.1", "name": "Mine"})).unwrap();
@@ -176,7 +191,7 @@ fn folders_show_what_fits_on_the_loaded_spool() {
 #[test]
 fn new_changed_and_deleted_files_show_by_themselves() {
     let (_s, ports, dir) = setup("");
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     let prints = dir.path().join("prints");
     std::fs::create_dir_all(&prints).unwrap();
     app.call("add_folder", &json!({"path": prints.to_string_lossy()})).unwrap();
@@ -244,7 +259,7 @@ fn a_file_is_set_up_sliced_sent_and_started() {
     std::env::set_var("PRINTER_BUDDY_SLICER_DATA", &sl);
     std::thread::sleep(Duration::from_millis(3100));
 
-    let app = App::start(dir.path().join("data").as_path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path().join("data").as_path(), ports).unwrap();
     app.call("set_slicer", &json!({"path": exe})).unwrap();
     app.call("add_folder", &json!({"path": prints.path()})).unwrap();
     let p = app.call("add_printer", &json!({"address": "127.0.0.1", "code": "secretcode"})).unwrap();
@@ -356,7 +371,7 @@ fn a_file_is_set_up_sliced_sent_and_started() {
 #[test]
 fn the_camera_is_on_only_while_someone_looks() {
     let (s, ports, dir) = setup("123456");
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     let p = app.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
     wait(&app, "a camera", |v| v["printers"][0]["state"] == "ready" && v["printers"][0]["camera"] == true);
     let look = |seen: u64| {
@@ -427,7 +442,7 @@ fn the_camera_is_on_only_while_someone_looks() {
 #[test]
 fn the_light_is_switched_and_the_printer_has_the_last_word() {
     let (s, ports, dir) = setup("123456");
-    let app = App::start(dir.path(), ports).unwrap();
+    let app = App::start_in_folder(dir.path(), ports).unwrap();
     let p = app.call("add_printer", &json!({"address": "127.0.0.1"})).unwrap();
     wait(&app, "a dark printer", |v| v["printers"][0]["state"] == "ready" && v["printers"][0]["light"] == false);
     let light = |on: bool| app.call("light", &json!({"printer": p, "on": on}));
@@ -452,7 +467,7 @@ fn the_light_is_switched_and_the_printer_has_the_last_word() {
 #[test]
 fn the_shelf_warns_once_and_outside_the_window() {
     let dir = tempfile::tempdir().unwrap();
-    let app = App::start(dir.path(), Ports { discovery: 1, ..Default::default() }).unwrap();
+    let app = App::start_in_folder(dir.path(), Ports { discovery: 1, ..Default::default() }).unwrap();
     let told = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let t = told.clone();
     let _ = app.tell.set(Box::new(move |x| t.lock().unwrap().push(x.into())));
@@ -486,7 +501,7 @@ fn the_shelf_warns_once_and_outside_the_window() {
 #[test]
 fn six_spools_share_what_is_on_their_label() {
     let dir = tempfile::tempdir().unwrap();
-    let app = App::start(dir.path(), Ports { discovery: 1, ..Default::default() }).unwrap();
+    let app = App::start_in_folder(dir.path(), Ports { discovery: 1, ..Default::default() }).unwrap();
     let grey = |more: Value| { let mut a = json!({"name": "ELEGOO PLA Grey", "material": "PLA", "color": "#8b9097", "left": "new", "brand": " ELEGOO ", "maker": "Shenzhen", "batch": "B1", "nozzle": "190 – 230 °C", "bed": "60", "diameter": 1.75, "count": 6}); a.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); app.call("add_spool", &a) };
     for bad in [json!({"nozzle": "hot"}), json!({"nozzle": "230-190"}), json!({"bed": "900"}), json!({"diameter": 17.5}), json!({"count": 0})] {
         assert!(grey(bad.clone()).is_err(), "{bad}");
