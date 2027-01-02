@@ -236,6 +236,8 @@
 "Combine infill of several layers": "Combinar el relleno de varias capas",
 "Command": "Orden",
 "Commands": "Órdenes",
+"Completed": "Completado",
+"Completed ({})": "Completados ({})",
 "Concentric": "Concéntrico",
 "Confirm that the bed is empty and clean.": "Confirme que la cama está vacía y limpia.",
 "Connect": "Conectar",

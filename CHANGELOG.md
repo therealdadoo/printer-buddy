@@ -2,6 +2,10 @@
 
 `tools/release.py` takes the part of a version from here for its page on GitHub, and the app shows it.
 
+## Unreleased
+
+- Files > Projects: a file that has all its copies is marked, and moves to "Completed" at the end of its project. It comes back by itself when you ask for more copies, or correct the number under "Printed". While the pointer or the keyboard is in a row, the rows stay where they are.
+
 ## 0.3.0
 
 - Bambu Studio can be used for exact numbers, like the other slicers: with the printer, print settings, filament and plate that are chosen in it. Choose it under Files > Settings. Tested with version 2.5 on Linux, not yet on Windows.

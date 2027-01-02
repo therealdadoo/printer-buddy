@@ -46,6 +46,21 @@ export async function projects(s) {
   await copies('Foot.stl').fill('0'); await copies('Foot.stl').blur(); assert.equal(await copies('Foot.stl').inputValue(), '1');
   await copies('Foot.stl').fill('3'); await page.keyboard.press('Enter'); await lampBox.getByText('0 of 20 printed').waitFor();
   await lampBox.getByRole('button', { name: 'Printed of Shade.stl: one more' }).click(); await lampBox.getByText('1 of 20 printed').waitFor(); await lampBox.locator('tr', { hasText: 'Shade.stl' }).getByText('Done').waitFor();
+  // What has all its copies is marked at once, and moves to "Completed" when the pointer leaves its row.
+  const shade = lampBox.locator('tr.file', { hasText: 'Shade.stl' }), finished = lampBox.locator('tbody.completed'), fold = finished.getByRole('button', { name: /^.?\s*Completed \(\d+\)$/ }), away = () => page.mouse.move(2, 2);
+  await shade.and(lampBox.locator('.complete')).getByLabel('Completed', { exact: true }).waitFor(); assert.equal(await finished.count(), 0, 'it stays under the pointer');
+  await away(); await fold.waitFor(); assert.equal(await fold.getAttribute('aria-expanded'), 'false'); assert.equal(await shade.count(), 0);
+  await fold.click(); await finished.locator('tr.complete', { hasText: 'Shade.stl' }).waitFor(); await shot('74-project-completed');
+  // More copies: the mark goes at once, the row stays for further clicks, and then goes back.
+  const more = lampBox.getByRole('button', { name: 'Copies of Shade.stl: one more' }); await more.click(); await lampBox.getByText('1 of 21 printed').waitFor(); assert.equal(await finished.locator('tr.file:not(.complete)', { hasText: 'Shade.stl' }).count(), 1);
+  await more.click(); await lampBox.getByText('1 of 22 printed').waitFor(); await away(); await finished.waitFor({ state: 'detached' }); await shade.waitFor(); assert.equal(await copies('Shade.stl').inputValue(), '3');
+  // By keyboard the row waits for the focus, also while the pointer goes over other rows.
+  await copies('Shade.stl').fill('1'); await page.keyboard.press('Enter'); await shade.and(lampBox.locator('.complete')).waitFor(); await lampBox.locator('tr.file', { hasText: 'Arm_x4.stl' }).hover(); await lampBox.locator('tr.file', { hasText: 'Clip_x12.stl' }).hover(); assert.equal(await finished.count(), 0);
+  await page.keyboard.press('Tab'); assert.equal(await finished.count(), 0, 'the focus is still in the row'); await away(); await copies('Arm_x4.stl').focus(); await finished.locator('tr.complete', { hasText: 'Shade.stl' }).waitFor();
+  // Less printed brings it back as well. A search opens what is folded.
+  await lampBox.getByRole('button', { name: 'Printed of Shade.stl: one less' }).click(); await away(); await finished.waitFor({ state: 'detached' });
+  await lampBox.getByRole('button', { name: 'Printed of Shade.stl: one more' }).click(); await away(); await fold.click(); await shade.waitFor({ state: 'detached' });
+  await page.getByPlaceholder('part of a file name').fill('shade'); await finished.locator('tr.complete', { hasText: 'Shade.stl' }).waitFor(); await page.getByPlaceholder('part of a file name').fill(''); await shade.waitFor({ state: 'detached' });
   // From the preview, a file goes into a project of its own or into one that is there.
   await lampBox.getByRole('button', { name: 'Clip_x12.stl', exact: true }).click(); await see('In the project: Desk lamp');
   await page.getByLabel('Add to a project').selectOption({ label: 'A new project...' }); const fresh = page.getByLabel('Name of the project').last(); await fresh.fill('Desk lamp'); await click('Create it with this file'); await see('Another project has this name already.');
@@ -75,6 +90,14 @@ export async function projects(s) {
   await needs.getByLabel('Clip_x12.stl for each copy').fill('x'); assert.ok(await needs.getByRole('button', { name: 'Save' }).isDisabled()); await needs.getByLabel('Clip_x12.stl for each copy').fill('3'); await shot('76-needs'); await needs.getByRole('button', { name: 'Save' }).click(); await needs.waitFor({ state: 'detached' });
   await lampBox.getByText('each needs 3 × Clip_x12.stl').waitFor(); await lampBox.getByRole('button', { name: 'Copies of Arm_x4.stl: one more' }).click(); await see('Changed along with it: Clip_x12.stl 12 → 15'); await lampBox.getByText('1 of 21 printed').waitFor(); assert.equal(await copies('Clip_x12.stl').inputValue(), '15'); await shot('76-followed');
   await lampBox.getByRole('button', { name: 'Copies of Arm_x4.stl: one less' }).click(); await lampBox.getByText('1 of 17 printed').waitFor();
+  // A completed file that others need comes back when they ask for more of it, but not while the pointer is on the row that did it.
+  const clip = lampBox.locator('tr.file').filter({ has: page.getByLabel('Copies of Clip_x12.stl', { exact: true }) }); await printed('Clip_x12.stl').fill('12'); await page.keyboard.press('Enter'); await lampBox.getByText('13 of 17 printed').waitFor(); await printed('Clip_x12.stl').blur(); await away(); await lampBox.getByRole('button', { name: /Completed \(2\)/ }).waitFor(); assert.equal(await clip.count(), 0);
+  await lampBox.getByRole('button', { name: 'Copies of Arm_x4.stl: one more' }).click(); await lampBox.getByText('13 of 21 printed').waitFor(); assert.equal(await clip.count(), 0); await away(); await clip.waitFor(); assert.equal(await copies('Clip_x12.stl').inputValue(), '15');
+  await lampBox.getByRole('button', { name: 'Copies of Arm_x4.stl: one less' }).click(); await lampBox.getByText('13 of 17 printed').waitFor(); await away(); await clip.waitFor({ state: 'detached' });
+  // The last file does not fold the project away under the pointer.
+  await printed('Arm_x4.stl').fill('3'); await page.keyboard.press('Enter'); await lampBox.getByText('16 of 17 printed').waitFor(); await printed('Arm_x4.stl').blur();
+  await lampBox.getByRole('button', { name: 'Printed of Arm_x4.stl: one more' }).click(); await lampBox.getByText('17 of 17 printed').waitFor(); await lampBox.locator('tr.complete', { hasText: 'Arm_x4.stl' }).waitFor(); await away(); await lampBox.getByRole('button', { name: /Completed \(3\)/ }).waitFor();
+  const lampId = (await call('files', {})).projects.find((x) => x.name === 'Desk lamp').id; for (const n of ['Arm_x4.stl', 'Clip_x12.stl']) await call('project_set', { project: lampId, path: join(lamp, n), done: 0 }); await clip.waitFor(); await lampBox.getByText('1 of 17 printed').waitFor();
   // All at once to the slicer, a new name, and gone after a question.
   await lampBox.getByRole('button', { name: 'Get exact numbers' }).click(); await lampBox.getByText(/^(Slicing|Waiting|sliced)/i).first().waitFor();
   await lampBox.getByRole('button', { name: 'Rename' }).click(); await lampBox.getByLabel('Name of the project').fill('Floor lamp'); await click('Save the name'); await page.getByRole('region', { name: 'Floor lamp' }).waitFor();

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { type FileRow, type Project, type ProjectFile, type SlicerState } from './api';
 import { useApp } from './ctx';
 import { grams, span } from './format';
@@ -16,6 +16,8 @@ const SHOWN = 200;
 
 export const partOf = (f: { path: string; plate: string }) => `${f.path}|${f.plate}`;
 const left = (f: ProjectFile) => Math.max(0, f.count - f.done);
+/** One file of one project. The same file can be in several. */
+const rowOf = (p: Project, f: ProjectFile) => `${p.id}|${partOf(f)}`;
 /** "tray_x4.3mf" is a file that is needed four times. */
 export const copiesIn = (name: string) => +(/[_ (-]x([1-9]\d?)(?=[_ .)-]|$)/i.exec(name)?.[1] ?? 1);
 const asPart = (f: FileRow) => ({ path: f.path, plate: f.plate, count: copiesIn(f.name) });
@@ -84,37 +86,68 @@ function Needs({ p, f, close }: { p: Project; f: ProjectFile; close: () => void 
   </form>;
 }
 
+const rowAt = (e: unknown) => (e instanceof Element ? e.closest<HTMLElement>('[data-row]')?.dataset.row ?? '' : '');
+/** The row that the keyboard is in. A button that was clicked keeps the focus too, but nobody is at work there. */
+const typedIn = () => (document.activeElement?.matches(':focus-visible') ? rowAt(document.activeElement) : '');
+
+/** Which files are listed as completed. That follows from their numbers, but while the pointer or the keyboard is in a
+ * row, every row stays where it is: otherwise it would leave, or another would take its place, between two clicks. */
+function usePlaces(all: Project[]) {
+  const [held, setHeld] = useState<Set<string> | null>(null), over = useRef('');
+  const settle = (typed: string) => setHeld((was) => {
+    const touched = [over.current, typed].filter(Boolean);
+    if (!touched.length) return null;
+    const now = new Set(all.flatMap((p) => p.files.filter((f) => !left(f)).map((f) => rowOf(p, f))));
+    if (was) for (const k of touched) if (was.has(k)) now.add(k); else now.delete(k);
+    return was && was.size === now.size && [...now].every((k) => was.has(k)) ? was : now;
+  });
+  const point = (row: string) => { if (row !== over.current) { over.current = row; settle(typedIn()); } };
+  return {
+    completed: (p: Project, f: ProjectFile) => (held ? held.has(rowOf(p, f)) : !left(f)),
+    on: {
+      onMouseOver: (e: { target: EventTarget }) => point(rowAt(e.target)), onMouseLeave: () => point(''), onFocus: () => settle(typedIn()),
+      // Inside of the list, the next field tells where the focus is now.
+      onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget)) settle(''); },
+    },
+  };
+}
+
 /** The projects on the Files page. */
 export function Projects({ all, files, slicer, fit, find, chosen, pick, wish, asked }: { all: Project[]; files: FileRow[]; slicer: SlicerState; fit: boolean; find: string; chosen: string; pick: (f: FileRow) => void; /** Opened by another page. */ wish: number | null; asked: () => void }) {
   const { act, printer: printerNow } = useApp();
   const [open, setOpen] = useKept<Record<number, boolean>>('plan.projects', {}), [adding, setAdding] = useState<number | null>(null), [naming, setNaming] = useState<number | null>(null), [sure, setSure] = useState<number | null>(null), [linking, setLinking] = useState('');
   const rows = useMemo(() => new Map(files.map((f) => [partOf(f), f])), [files]);
+  const [unfolded, setUnfolded] = useKept<Record<number, boolean>>('plan.completed', {}), { completed, on: touch } = usePlaces(all);
   const at = useRef<HTMLDivElement>(null);
   // Unless the user chose otherwise, those that are not done are open.
-  const isShown = (p: Project) => open[p.id] ?? (p.done < p.count || !p.count);
+  const isDone = (p: Project) => !!p.files.length && p.files.every((f) => completed(p, f)), isShown = (p: Project) => open[p.id] ?? !isDone(p);
   const show = (id: number, on: boolean) => setOpen({ ...open, [id]: on });
   useEffect(() => { if (wish) { show(wish, true); requestAnimationFrame(() => at.current?.querySelector(`[data-project="${wish}"]`)?.scrollIntoView({ block: 'nearest' })); } }, [wish]);
   const change = (p: Project, f: ProjectFile, what: object) => act('project_set', { project: p.id, path: f.path, plate: f.plate, ...what }, (also: { file: number; from: number; to: number }[]) => (also.length ? t('Changed along with it: {}', also.map((x) => `${p.files[x.file].name} ${x.from} → ${x.to}`).join(', ')) : ''));
   const goal = all.find((p) => p.id === adding), word = find.trim().toLowerCase();
-  return <div className="projects" ref={at}>
+  return <div className="projects" ref={at} {...touch}>
     <NameForm button={t('Create a project')} save={async (name) => { const id = await act<number>('project_add', { name }, t('{} is created. Add its files now.', name)); if (id !== undefined) { show(id, true); setAdding(id); } return id; }} />
     {!all.length && <div className="dim gap">{t('A project holds the files of one larger print, such as all parts of a shelf. It keeps the number of copies, counts what is printed, and says which of its files use the loaded spool best.')}</div>}
     {all.map((p) => { const isOpen = !!word || isShown(p), old = p.files.some((f) => { const r = rows.get(partOf(f)); return left(f) > 0 && r?.slices && r.sliced !== 'yes' && !r.slicing; });
       const best = fit ? advised(p) : new Map<string, number>(), list = p.files.filter((f) => f.name.toLowerCase().includes(word));
       if (word && !list.length && !p.name.toLowerCase().includes(word)) return null;
+      const todo = list.filter((f) => !completed(p, f)), ready = list.filter((f) => completed(p, f)), isUnfolded = !!word || (unfolded[p.id] ?? isDone(p)), wide = fit ? 7 : 6;
+      const more = (n: number) => n > SHOWN && <tr><td colSpan={wide} className="dim">{t('{} more. Type part of a name.', n - SHOWN)}</td></tr>;
+      const line = (f: ProjectFile) => { const r = rows.get(partOf(f)), k = partOf(f), on = !!r && chosen === keyOf(r), take = best.get(k); return <Fragment key={k}><tr {...(r && fileMenu(r))} data-part={rowOf(p, f)} data-row={rowOf(p, f)} className={`file${left(f) ? '' : ' complete'}${on ? ' on' : ''}${take ? ' best-row' : ''}`} onClick={() => r && pick(r)}>
+              <th scope="row" title={f.path}><div>{!left(f) && <span className="ok mark" role="img" aria-label={t('Completed')} title={t('Completed')}>✓</span>}{r ? <Thumb f={r} /> : <span className="thumb" />}{r ? <button type="button" className="any" aria-pressed={on} onClick={() => pick(r)}>{f.name}</button> : <span className="any">{f.name}<span className="warn part-gone">{t('no longer in your folders')}</span></span>}</div></th>
+              <td onClick={(e) => e.stopPropagation()}><Count label={t('Copies of {}', f.name)} value={f.count} min={1} save={(count) => change(p, f, { count })} />{p.files.length > 1 && <button type="button" className="link" aria-expanded={linking === `${p.id}|${k}`} aria-label={t('What each {} needs', f.name)} title={t('Files whose copies follow this one')} onClick={() => setLinking(linking === `${p.id}|${k}` ? '' : `${p.id}|${k}`)}>{f.needs.length ? f.needs.map((x) => <span key={x.file}>{t('each needs {} × {}', x.each, p.files[x.file].name)}</span>) : t('link files...')}</button>}</td>
+              <td onClick={(e) => e.stopPropagation()}><Count label={t('Printed of {}', f.name)} value={f.done} min={0} save={(done) => change(p, f, { done })} />{f.now > 0 && <span className="main leaves">{f.now > 1 ? t('{} printing now', f.now) : t('printing now')}</span>}</td>
+              <td className="n">{r?.need == null ? '-' : about(r, grams(r.need, r.need < 10 ? 1 : 0))}{!!r?.time && <span className="dim leaves">{about(r, span(r.time))}</span>}</td><td>{r && <State f={r} />}</td>
+              {fit && <td className={`verdict ${!left(f) ? 'ok' : r ? toneOf(r) : 'dim'}`}>{!!take && <span className="advice">{t('Print {} now', take)}</span>}{!left(f) ? t('Done') : r ? <>{tr(r.label)}{meaning(r) && <span className="dim leaves">{meaning(r)}</span>}</> : ''}</td>}
+              <td onClick={(e) => e.stopPropagation()}><button type="button" className="shut" aria-label={t('Take {} out of the project', f.name)} title={t('Take {} out of the project', f.name)} onClick={() => act('project_drop', { project: p.id, path: f.path, plate: f.plate }, t('{} is no longer in {}', f.name, p.name))}>✕</button></td></tr>{linking === `${p.id}|${k}` && <tr data-row={rowOf(p, f)}><td colSpan={wide}><Needs p={p} f={f} close={() => setLinking('')} /></td></tr>}</Fragment>; };
       return <section key={p.id} data-project={p.id} className="project" aria-label={p.name}>
         <button type="button" className="title" aria-expanded={isOpen} onClick={() => show(p.id, !isShown(p))}><span className="main" aria-hidden="true">{isOpen ? '▾ ' : '▸ '}</span><strong className="any">{p.name}</strong><span className={p.count && p.done >= p.count ? 'ok' : 'dim'}>{p.files.length ? sum(p) : t('no files yet')}</span></button>
         {!!p.count && <Meter part={p.done / p.count} cls={p.done >= p.count ? 'ok' : 'plan'} />}
         {isOpen && <>
           {fit && <Best p={p} go={(f) => { const row = rows.get(partOf(f)); if (row) pick(row); at.current?.querySelector(`[data-part="${CSS.escape(`${p.id}|${partOf(f)}`)}"]`)?.scrollIntoView({ block: 'center' }); }} />}
           {!!list.length && <div className="scroll"><table className="t"><thead><tr><th scope="col">{t('File')}</th><th scope="col">{t('Copies')}</th><th scope="col">{t('Printed')}</th><th scope="col" className="n">{t('Each')}</th><th scope="col">{t('Sliced')}</th>{fit && <th scope="col">{t('On this spool')}</th>}<th /></tr></thead>
-            <tbody>{list.filter((f, n) => n < SHOWN || best.has(partOf(f))).map((f) => { const r = rows.get(partOf(f)), k = partOf(f), on = !!r && chosen === keyOf(r), take = best.get(k); return <Fragment key={k}><tr {...(r && fileMenu(r))} data-part={`${p.id}|${k}`} className={`file${on ? ' on' : ''}${take ? ' best-row' : ''}`} onClick={() => r && pick(r)}>
-              <th scope="row" title={f.path}><div>{r ? <Thumb f={r} /> : <span className="thumb" />}{r ? <button type="button" className="any" aria-pressed={on} onClick={() => pick(r)}>{f.name}</button> : <span className="any">{f.name}<span className="warn part-gone">{t('no longer in your folders')}</span></span>}</div></th>
-              <td onClick={(e) => e.stopPropagation()}><Count label={t('Copies of {}', f.name)} value={f.count} min={1} save={(count) => change(p, f, { count })} />{p.files.length > 1 && <button type="button" className="link" aria-expanded={linking === `${p.id}|${k}`} aria-label={t('What each {} needs', f.name)} title={t('Files whose copies follow this one')} onClick={() => setLinking(linking === `${p.id}|${k}` ? '' : `${p.id}|${k}`)}>{f.needs.length ? f.needs.map((x) => <span key={x.file}>{t('each needs {} × {}', x.each, p.files[x.file].name)}</span>) : t('link files...')}</button>}</td>
-              <td onClick={(e) => e.stopPropagation()}><Count label={t('Printed of {}', f.name)} value={f.done} min={0} save={(done) => change(p, f, { done })} />{f.now > 0 && <span className="main leaves">{f.now > 1 ? t('{} printing now', f.now) : t('printing now')}</span>}</td>
-              <td className="n">{r?.need == null ? '-' : about(r, grams(r.need, r.need < 10 ? 1 : 0))}{!!r?.time && <span className="dim leaves">{about(r, span(r.time))}</span>}</td><td>{r && <State f={r} />}</td>
-              {fit && <td className={`verdict ${!left(f) ? 'ok' : r ? toneOf(r) : 'dim'}`}>{!!take && <span className="advice">{t('Print {} now', take)}</span>}{!left(f) ? t('Done') : r ? <>{tr(r.label)}{meaning(r) && <span className="dim leaves">{meaning(r)}</span>}</> : ''}</td>}
-              <td onClick={(e) => e.stopPropagation()}><button type="button" className="shut" aria-label={t('Take {} out of the project', f.name)} title={t('Take {} out of the project', f.name)} onClick={() => act('project_drop', { project: p.id, path: f.path, plate: f.plate }, t('{} is no longer in {}', f.name, p.name))}>✕</button></td></tr>{linking === `${p.id}|${k}` && <tr><td colSpan={fit ? 7 : 6}><Needs p={p} f={f} close={() => setLinking('')} /></td></tr>}</Fragment>; })}</tbody></table>{list.length > SHOWN && <div className="dim">{t('{} more. Type part of a name.', list.length - SHOWN)}</div>}</div>}
+            <tbody>{todo.filter((f, n) => n < SHOWN || best.has(partOf(f))).map(line)}{more(todo.length)}</tbody>
+            {!!ready.length && <tbody className="completed"><tr><th scope="rowgroup" colSpan={wide}><button type="button" aria-expanded={isUnfolded} onClick={() => setUnfolded({ ...unfolded, [p.id]: !isUnfolded })}><span className="main" aria-hidden="true">{isUnfolded ? '▾ ' : '▸ '}</span><span className="ok">{t('Completed ({})', ready.length)}</span></button></th></tr>{isUnfolded && ready.slice(0, SHOWN).map(line)}{isUnfolded && more(ready.length)}</tbody>}</table></div>}
           {naming === p.id ? <div className="gap"><NameForm first={p.name} button={t('Save the name')} leave={() => setNaming(null)} save={async (name) => { const r = await act('project_name', { project: p.id, name }, t('The project is called {} now', name)); if (r !== undefined) setNaming(null); return r; }} /></div>
             : sure === p.id ? <div className="confirm gap" role="group" aria-label={t('Delete the project')}><div>{t('Delete {}? Its files stay where they are; only the list and its counts are lost.', p.name)}</div><div className="picks"><button type="button" className="go" onClick={() => { setSure(null); act('project_remove', { project: p.id }, t('{} is deleted', p.name)); }}>{t('Delete it')}</button><button type="button" className="btn" autoFocus onClick={() => setSure(null)}>{t('Keep it')}</button></div></div>
               : <div className="row gap"><button type="button" className={p.files.length ? 'btn' : 'go'} onClick={() => setAdding(p.id)}>{t('Add files...')}</button>

@@ -236,6 +236,8 @@
 "Combine infill of several layers": "合并多层填充",
 "Command": "命令",
 "Commands": "命令",
+"Completed": "已完成",
+"Completed ({})": "已完成（{}）",
 "Concentric": "同心",
 "Confirm that the bed is empty and clean.": "请确认热床已清空并清洁。",
 "Connect": "连接",
