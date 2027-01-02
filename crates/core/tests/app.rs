@@ -218,6 +218,7 @@ fn new_changed_and_deleted_files_show_by_themselves() {
     assert!(t.elapsed() < Duration::from_secs(3));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_file_is_set_up_sliced_sent_and_started() {
     use std::os::unix::fs::PermissionsExt;
