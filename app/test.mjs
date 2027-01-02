@@ -44,7 +44,7 @@ if (chosen.length !== 1) {
 
 async function main(s) {
   const { page, data, slicer, project, bin, shot, see, click, reply, flaws, url } = s;
-const { frame, moodOf, STILL } = await import('./src/buddy.ts');
+const { frame, moodOf, STILL } = await import('./src/moods.ts');
 // The pixel printer: every state has its own mood, words that fit, and a picture of its own.
 {
   const now = 1e12, base = { on: true, link: true, state: 'ready', step: null, status: 'idle', alarms: [], filament: true, job: null, last: null, sending: null, nozzle: [25, 0], bed: [25, 0] };

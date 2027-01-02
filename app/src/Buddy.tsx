@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Printer, Spool } from './api';
-import { frame, H, moodOf, STILL, TICK, W, type Paint } from './buddy';
+import { frame, H, moodOf, STILL, TICK, W, type Paint } from './moods';
 import { tr } from './i18n';
 import { contrast, type Palette } from './themes';
 

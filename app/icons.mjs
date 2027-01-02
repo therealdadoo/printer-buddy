@@ -1,4 +1,4 @@
-// Draws the app's icons: the pixel printer of the header (src/buddy.ts) in a square, in the colours of
+// Draws the app's icons: the pixel printer of the header (src/moods.ts) in a square, in the colours of
 // the Midnight theme. Each small size is a drawing of its own, so that every pixel stays sharp.
 // The installer gets two larger pictures of it as well.
 // Run in this folder with `node icons.mjs`; it writes src-tauri/icons.
